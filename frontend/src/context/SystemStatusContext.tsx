@@ -1,71 +1,63 @@
-import { useCallback, useEffect, useMemo, useState, createContext, useContext } from 'react';
-import type { ReactNode } from 'react';
-import { ApiError, apiConfig, createOfflineHealthSnapshot, healthService } from '@/services';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { healthApi } from '@/services/phishguardApi';
 import type { SystemHealthResponse } from '@/types/api';
 
 interface SystemStatusContextValue {
   health: SystemHealthResponse;
   isChecking: boolean;
-  isApiConfigured: boolean;
   refreshHealth: () => Promise<SystemHealthResponse>;
 }
 
+const OFFLINE_SNAPSHOT: SystemHealthResponse = {
+  backend: { status: 'checking', message: 'Probing FastAPI backend...' },
+  database: { status: 'checking', message: 'Checking SQLite store...' },
+  mlModel: { status: 'checking', message: 'Checking ML artifacts...' },
+  blockchain: { status: 'checking', message: 'Checking Ethereum RPC...' },
+  checkedAt: new Date().toISOString(),
+};
+
 const SystemStatusContext = createContext<SystemStatusContextValue | undefined>(undefined);
 
-export function SystemStatusProvider({ children }: { children: ReactNode }) {
-  const [health, setHealth] = useState<SystemHealthResponse>(() => createOfflineHealthSnapshot());
+export function SystemStatusProvider({ children }: { children: React.ReactNode }) {
+  const [health, setHealth] = useState<SystemHealthResponse>(OFFLINE_SNAPSHOT);
   const [isChecking, setIsChecking] = useState<boolean>(false);
 
   const refreshHealth = useCallback(async (): Promise<SystemHealthResponse> => {
-    if (!apiConfig.isConfigured) {
-      const snapshot = createOfflineHealthSnapshot(
-        'Backend endpoint not configured yet (Phase 1 frontend mode).'
-      );
-      setHealth(snapshot);
-      return snapshot;
-    }
-
     setIsChecking(true);
     try {
-      const data = await healthService.getHealth();
-      setHealth(data);
-      return data;
-    } catch (error) {
-      const reason =
-        error instanceof ApiError
-          ? error.message
-          : 'Unable to reach FastAPI backend health endpoint.';
-      const snapshot = createOfflineHealthSnapshot(reason);
-      setHealth(snapshot);
-      return snapshot;
+      const res = await healthApi.get();
+      setHealth(res);
+      return res;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to reach FastAPI backend.';
+      const fallback: SystemHealthResponse = {
+        backend: { status: 'offline', message: msg },
+        database: { status: 'offline', message: 'Database unreachable while backend is offline.' },
+        mlModel: { status: 'offline', message: 'ML model unreachable while backend is offline.' },
+        blockchain: { status: 'offline', message: 'Ethereum RPC unreachable while backend is offline.' },
+        checkedAt: new Date().toISOString(),
+      };
+      setHealth(fallback);
+      return fallback;
     } finally {
       setIsChecking(false);
     }
   }, []);
 
   useEffect(() => {
-    if (apiConfig.isConfigured) {
-      void refreshHealth();
-    }
+    void refreshHealth();
   }, [refreshHealth]);
 
-  const value = useMemo<SystemStatusContextValue>(
-    () => ({
-      health,
-      isChecking,
-      isApiConfigured: apiConfig.isConfigured,
-      refreshHealth,
-    }),
-    [health, isChecking, refreshHealth]
+  const value = useMemo(
+    () => ({ health, isChecking, refreshHealth }),
+    [health, isChecking, refreshHealth],
   );
 
   return <SystemStatusContext.Provider value={value}>{children}</SystemStatusContext.Provider>;
 }
 
 export function useSystemStatus(): SystemStatusContextValue {
-  const context = useContext(SystemStatusContext);
-  if (!context) {
-    throw new Error('useSystemStatus must be used within a SystemStatusProvider');
-  }
-  return context;
+  const ctx = useContext(SystemStatusContext);
+  if (!ctx) throw new Error('useSystemStatus must be used within SystemStatusProvider');
+  return ctx;
 }

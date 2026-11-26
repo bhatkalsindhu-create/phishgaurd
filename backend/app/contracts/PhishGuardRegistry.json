@@ -1,24 +1,48 @@
 {
   "abi": [
     {
+      "inputs": [],
+      "stateMutability": "nonpayable",
+      "type": "constructor"
+    },
+    {
       "anonymous": false,
       "inputs": [
         {
           "indexed": true,
-          "internalType": "uint256",
-          "name": "recordId",
-          "type": "uint256"
+          "internalType": "address",
+          "name": "account",
+          "type": "address"
         },
         {
           "indexed": false,
-          "internalType": "string",
-          "name": "scanId",
-          "type": "string"
+          "internalType": "bool",
+          "name": "authorized",
+          "type": "bool"
+        }
+      ],
+      "name": "RecorderAuthorizationUpdated",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "bytes32",
+          "name": "scanIdHash",
+          "type": "bytes32"
         },
         {
           "indexed": true,
           "internalType": "bytes32",
           "name": "urlHash",
+          "type": "bytes32"
+        },
+        {
+          "indexed": false,
+          "internalType": "bytes32",
+          "name": "recordHash",
           "type": "bytes32"
         },
         {
@@ -35,12 +59,6 @@
         },
         {
           "indexed": false,
-          "internalType": "string",
-          "name": "modelVersion",
-          "type": "string"
-        },
-        {
-          "indexed": false,
           "internalType": "uint256",
           "name": "timestamp",
           "type": "uint256"
@@ -48,7 +66,7 @@
         {
           "indexed": true,
           "internalType": "address",
-          "name": "recordedBy",
+          "name": "recorder",
           "type": "address"
         }
       ],
@@ -58,28 +76,71 @@
     {
       "inputs": [
         {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "name": "authorizedRecorders",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
           "internalType": "uint256",
-          "name": "index",
+          "name": "offset",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "limit",
           "type": "uint256"
         }
       ],
-      "name": "getRecord",
+      "name": "getRecordIds",
+      "outputs": [
+        {
+          "internalType": "bytes32[]",
+          "name": "ids",
+          "type": "bytes32[]"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "scanIdHash",
+          "type": "bytes32"
+        }
+      ],
+      "name": "getScan",
       "outputs": [
         {
           "components": [
             {
-              "internalType": "uint256",
-              "name": "recordId",
-              "type": "uint256"
-            },
-            {
-              "internalType": "string",
-              "name": "scanId",
-              "type": "string"
+              "internalType": "bytes32",
+              "name": "scanIdHash",
+              "type": "bytes32"
             },
             {
               "internalType": "bytes32",
               "name": "urlHash",
+              "type": "bytes32"
+            },
+            {
+              "internalType": "bytes32",
+              "name": "recordHash",
               "type": "bytes32"
             },
             {
@@ -93,18 +154,13 @@
               "type": "uint8"
             },
             {
-              "internalType": "string",
-              "name": "modelVersion",
-              "type": "string"
-            },
-            {
               "internalType": "uint256",
               "name": "timestamp",
               "type": "uint256"
             },
             {
               "internalType": "address",
-              "name": "recordedBy",
+              "name": "recorder",
               "type": "address"
             }
           ],
@@ -118,7 +174,7 @@
     },
     {
       "inputs": [],
-      "name": "getRecordCount",
+      "name": "getTotalRecords",
       "outputs": [
         {
           "internalType": "uint256",
@@ -130,15 +186,33 @@
       "type": "function"
     },
     {
+      "inputs": [],
+      "name": "owner",
+      "outputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
       "inputs": [
         {
-          "internalType": "string",
-          "name": "scanId",
-          "type": "string"
+          "internalType": "bytes32",
+          "name": "scanIdHash",
+          "type": "bytes32"
         },
         {
           "internalType": "bytes32",
           "name": "urlHash",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "recordHash",
           "type": "bytes32"
         },
         {
@@ -150,21 +224,10 @@
           "internalType": "uint8",
           "name": "riskScore",
           "type": "uint8"
-        },
-        {
-          "internalType": "string",
-          "name": "modelVersion",
-          "type": "string"
         }
       ],
       "name": "recordScan",
-      "outputs": [
-        {
-          "internalType": "uint256",
-          "name": "recordId",
-          "type": "uint256"
-        }
-      ],
+      "outputs": [],
       "stateMutability": "nonpayable",
       "type": "function"
     },
@@ -172,11 +235,53 @@
       "inputs": [
         {
           "internalType": "bytes32",
-          "name": "urlHash",
+          "name": "scanIdHash",
           "type": "bytes32"
         }
       ],
-      "name": "verifyByUrlHash",
+      "name": "scanExists",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "account",
+          "type": "address"
+        },
+        {
+          "internalType": "bool",
+          "name": "authorized",
+          "type": "bool"
+        }
+      ],
+      "name": "setAuthorizedRecorder",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "scanIdHash",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "expectedRecordHash",
+          "type": "bytes32"
+        }
+      ],
+      "name": "verifyRecordHash",
       "outputs": [
         {
           "internalType": "bool",
@@ -184,35 +289,20 @@
           "type": "bool"
         },
         {
-          "internalType": "uint256",
-          "name": "latestRecordId",
-          "type": "uint256"
+          "internalType": "bool",
+          "name": "matches",
+          "type": "bool"
         },
         {
-          "internalType": "uint8",
-          "name": "riskScore",
-          "type": "uint8"
-        },
-        {
-          "internalType": "string",
-          "name": "prediction",
-          "type": "string"
-        },
-        {
-          "internalType": "uint256",
-          "name": "timestamp",
-          "type": "uint256"
-        },
-        {
-          "internalType": "string",
-          "name": "modelVersion",
-          "type": "string"
+          "internalType": "bytes32",
+          "name": "storedRecordHash",
+          "type": "bytes32"
         }
       ],
       "stateMutability": "view",
       "type": "function"
     }
   ],
-  "address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+  "address": "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
   "chainId": 31337
 }

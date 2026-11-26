@@ -1,489 +1,346 @@
 import { useState } from 'react';
 import {
-  AlertOctagon,
   Award,
+  BookOpen,
   CheckCircle2,
-  Eye,
   GlobeLock,
   KeyRound,
   MailWarning,
+  QrCode,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
+  ShoppingBag,
   Smartphone,
+  UserCheck,
   XCircle,
 } from 'lucide-react';
 import { GlassCard, StatusBadge } from '@/components';
+import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
+import { profileApi } from '@/services/phishguardApi';
 
-const PHISHING_TYPES = [
-  {
-    title: 'Deceptive Bulk & Spear Phishing',
-    description:
-      'Fraudulent emails impersonating banks, cloud providers, or campus IT departments to harvest login credentials or payment details.',
-    icon: MailWarning,
-  },
-  {
-    title: 'Smishing & Vishing',
-    description:
-      'SMS text messages or voice calls claiming urgent delivery failures, account locks, or tax penalties to rush victims into clicking links.',
-    icon: Smartphone,
-  },
-  {
-    title: 'Homograph & Lookalike Domains',
-    description:
-      'Domains substituting visually similar characters or appending trusted brand words before an unrelated top-level domain.',
-    icon: GlobeLock,
-  },
-  {
-    title: 'Adversary-in-the-Middle (AiTM)',
-    description:
-      'Reverse-proxy phishing pages that relay real login prompts and intercept session cookies even when one-time passcodes are entered.',
-    icon: AlertOctagon,
-  },
+const EDUCATIONAL_TOPICS = [
+  { title: 'Introduction to Cybersecurity', text: 'Cybersecurity protects systems, networks, and human identities from unauthorized access, disruption, or deception across digital channels.', icon: ShieldCheck },
+  { title: 'What Is Phishing?', text: 'Phishing uses forged communications and deceptive websites to trick users into revealing credentials, MFA codes, or financial data.', icon: ShieldAlert },
+  { title: 'Email Phishing', text: 'Spoofed sender display names, mismatched Reply-To headers, and urgent account-suspension pretexts pressure victims into clicking links.', icon: MailWarning },
+  { title: 'SMS Phishing (Smishing)', text: 'Short mobile text messages impersonating couriers, banks, or campus alerts often hide shortened or lookalike URLs on small screens.', icon: Smartphone },
+  { title: 'QR Phishing (Quishing)', text: 'Malicious QR codes on posters, parking meters, or emails obscure destination URLs until decoded—always inspect decoded text before visiting.', icon: QrCode },
+  { title: 'Social Engineering', text: 'Attackers exploit authority, urgency, curiosity, or fear rather than technical software flaws to bypass rational verification.', icon: UserCheck },
+  { title: 'Fake Websites & Lookalikes', text: 'Homograph IDN domains (xn--), brand subdomains, and cloned CSS login portals mimic legitimate sites right down to browser padlocks.', icon: GlobeLock },
+  { title: 'Password Security & MFA', text: 'Unique passphrases in a password manager refuse auto-fill on lookalike domains, while FIDO2 hardware/passkey MFA blocks proxy phishing.', icon: KeyRound },
+  { title: 'Identity Theft & Safe Shopping', text: 'Verify merchant domains independently, avoid wire/gift-card demands, and monitor credit or institutional login logs for anomalies.', icon: ShoppingBag },
+  { title: 'Safe Browsing & Reporting', text: 'Never click unverified links; scan suspicious URLs safely, report incidents to your IT security team or national CERT, and rotate credentials from a clean device if exposed.', icon: BookOpen },
 ];
 
-const URL_ANATOMY_SEGMENTS = [
-  {
-    id: 'protocol',
-    text: 'hxxps://',
-    label: 'Scheme Misdirection',
-    risk: 'Warning',
-    explanation:
-      'Attackers routinely obtain free TLS certificates so the browser padlock appears, proving encryption in transit—not domain trustworthiness.',
-  },
-  {
-    id: 'subdomain',
-    text: 'login.microsoft-security-verify',
-    label: 'Spoofed Subdomain',
-    risk: 'High Risk',
-    explanation:
-      'Brand names placed to the left of the registrable domain are arbitrary subdomains controlled entirely by whoever owns the root domain.',
-  },
-  {
-    id: 'domain',
-    text: '.account-check[.]example[.]com',
-    label: 'True Registrable Domain',
-    risk: 'Critical Indicator',
-    explanation:
-      'Always read the segment immediately before the first single slash (`/`). Here the real host is `account-check.example.com`, not Microsoft.',
-  },
-  {
-    id: 'path',
-    text: '/oauth2/confirm?redirect=token_892a',
-    label: 'Deceptive Path & Query',
-    risk: 'Moderate Signal',
-    explanation:
-      'Familiar endpoints such as `/oauth2` or `/signin` and opaque redirect parameters mimic legitimate SSO authentication flows.',
-  },
+const URL_ANATOMY = [
+  { id: 'scheme', seg: 'hxxps://', name: 'Protocol Misdirection', detail: 'TLS encryption protects traffic in transit, not website trustworthiness—phishing sites frequently obtain free HTTPS certificates.' },
+  { id: 'sub', seg: 'login.microsoft-verify', name: 'Spoofed Subdomain', detail: 'Attackers control everything left of the registrable domain and prepend trusted brand names.' },
+  { id: 'root', seg: '.session-check[.]example[.]com', name: 'Registrable Domain', detail: 'Inspect the domain immediately before the first single slash (`/`): here it is `session-check.example.com`, not Microsoft.' },
+  { id: 'path', seg: '/oauth2/confirm?token=912a', name: 'Deceptive Path', detail: 'OAuth or SSO-styled paths make phishing pages resemble authentic enterprise login prompts.' },
 ];
 
-const SUSPICIOUS_INDICATORS = [
-  'The registrable domain immediately preceding the first `/` does not match the organization claiming to send the message.',
-  'Raw IPv4 addresses or excessive hyphenated subdomains appear in place of a recognizable corporate domain.',
-  'Shortened URLs or open-redirect query parameters obscure the final destination.',
-  'Urgent threats ("account suspended within 2 hours") pressure you to skip verifying the link.',
-  'Subtle character swaps such as `rn` for `m`, `0` for `O`, or unfamiliar country-code TLDs.',
-];
-
-const INCIDENT_STEPS = [
-  'Disconnect the device from Wi-Fi or Ethernet if any executable or unexpected file was downloaded.',
-  'Change the compromised account password immediately from a separate, clean device—never via the same link.',
-  'Revoke active sessions, OAuth app permissions, and API tokens; enable hardware or app-based MFA.',
-  'Notify your IT security team or financial institution if credentials, card numbers, or OTPs were entered.',
-  'Monitor account audit logs and run a full endpoint malware scan before resuming normal sessions.',
-];
-
-interface QuizQuestion {
+interface QuizItem {
   id: number;
-  scenario: string;
-  fictionalExample: string;
+  question: string;
+  example: string;
   options: string[];
-  correctIndex: number;
+  correct: number;
   explanation: string;
 }
 
-const QUIZ_QUESTIONS: QuizQuestion[] = [
+const QUIZ_BANK: QuizItem[] = [
   {
     id: 1,
-    scenario:
-      'You receive an urgent campus IT notice asking you to re-verify your student SSO password at the non-clickable address below:',
-    fictionalExample: 'hxxps://sso[.]university-portal[.]verify-session[.]example[.]org/login',
-    options: [
-      'Safe — it uses HTTPS and starts with sso.university-portal',
-      'Phishing indicator — the real registrable domain is verify-session[.]example[.]org',
-      'Safe — .org domains are always verified educational institutions',
-    ],
-    correctIndex: 1,
-    explanation:
-      'Subdomains to the left (`sso.university-portal`) can be created freely by the owner of `verify-session.example.org`. Always check the registrable domain right before the first slash.',
+    question: 'Which part of this defanged address reveals the true owner of the website?',
+    example: 'hxxps://sso[.]university-portal[.]account-verify[.]example[.]org/login',
+    options: ['sso.university-portal', 'account-verify[.]example[.]org', '/login'],
+    correct: 1,
+    explanation: 'The registrable domain immediately before the first single slash controls the entire hostname.',
   },
   {
     id: 2,
-    scenario:
-      'An invoice email instructs you to review a billing update at the following defanged IP-based link:',
-    fictionalExample: 'hxxp://198[.]51[.]100[.]24/billing/invoice-download.html',
-    options: [
-      'Suspicious — legitimate cloud billing portals rarely serve login flows over raw unencrypted IPv4 addresses',
-      'Safe — numeric IP addresses are faster and more secure than domain names',
-      'Safe — the `.html` extension guarantees no scripts can run',
-    ],
-    correctIndex: 0,
-    explanation:
-      'Using a raw IP address over unencrypted HTTP for sensitive billing or credential pages is a strong phishing and malicious hosting signal.',
+    question: 'What does a green padlock / `https://` prefix guarantee about a website?',
+    example: 'hxxps://paypa1-resolution-desk[.]example[.]net/restore',
+    options: ['The site is operated by the official brand', 'Traffic is encrypted to whichever host owns that domain', 'Phishing sites cannot use TLS'],
+    correct: 1,
+    explanation: 'TLS only guarantees encrypted transit; attackers regularly obtain certificates for lookalike domains.',
   },
   {
     id: 3,
-    scenario:
-      'Which statement is true when a suspicious link begins with `https://` and displays a browser padlock icon?',
-    fictionalExample: 'hxxps://paypa1-support-desk[.]example[.]net/restore',
-    options: [
-      'The website identity has been verified as the official brand by the browser',
-      'Traffic is encrypted in transit, but the domain itself can still be operated by an attacker',
-      'Phishing sites cannot obtain SSL/TLS certificates',
-    ],
-    correctIndex: 1,
-    explanation:
-      'TLS certificates validate encryption between your browser and whichever server owns that domain—even if the domain (`paypa1-support-desk`) is a typosquatted lookalike.',
+    question: 'Why is this billing link suspicious even before visiting it?',
+    example: 'hxxp://198[.]51[.]100[.]24/billing/update-card.php',
+    options: ['Raw IPv4 host over plaintext HTTP requesting billing updates', 'Because it contains `.php`', 'Because IPv4 addresses expire daily'],
+    correct: 0,
+    explanation: 'Legitimate financial portals use verified domain names over HTTPS rather than raw IP addresses.',
   },
   {
     id: 4,
-    scenario:
-      'You receive a message claiming your bank account is locked, containing an unrecognized link. What is the safest way to check your account?',
-    fictionalExample: 'SMS: "Action required: confirm identity at hxxps://secure-bank-alert[.]example[.]com"',
-    options: [
-      'Click the link in incognito mode so cookies cannot be stolen',
-      'Open a new tab and type your bank official domain manually or use a saved bookmark',
-      'Reply to the SMS asking whether the link is genuine',
-    ],
-    correctIndex: 1,
-    explanation:
-      'Incognito mode does not protect against entering credentials on a fake site. Always navigate independently via a trusted bookmark or manually typed official domain.',
+    question: 'What is "Quishing"?',
+    example: 'Printed flyer: "Scan QR to claim campus parking refund -> hxxps://refund-claim[.]example[.]com"',
+    options: ['Encrypting QR codes with SHA-256', 'Phishing delivered via deceptive QR codes that obscure the URL', 'A type of Wi-Fi password attack'],
+    correct: 1,
+    explanation: 'Quishing hides malicious URLs inside QR matrices; always preview decoded URLs as text first.',
   },
   {
     id: 5,
-    scenario:
-      'If you accidentally typed your password into a suspected phishing form 5 minutes ago, what should be your FIRST containment action?',
-    fictionalExample: 'Credential entry occurred on hxxps://cloud-drive-share[.]example[.]net/auth',
-    options: [
-      'Clear your browser history and wait to see if anything happens',
-      'Immediately change the password from a clean session, revoke active sessions, and check MFA settings',
-      'Keep the same password if you already have SMS alerts turned on',
-    ],
-    correctIndex: 1,
-    explanation:
-      'Clearing history only removes local traces; attackers already possess the submitted password. Immediately rotate credentials, invalidate active sessions, and verify MFA.',
+    question: 'An email displays "IT Helpdesk <alerts@example.com>" but Reply-To points elsewhere. What does that signal?',
+    example: 'From: IT Support <notice@campus[.]example[.]edu> | Reply-To: desk@external-mail[.]example[.]net',
+    options: ['Standard automated routing', 'Potential Reply-To interception / spoofing indicator', 'Verified digital signature'],
+    correct: 1,
+    explanation: 'Mismatched Reply-To domains often redirect victim responses to attacker-controlled mailboxes.',
+  },
+  {
+    id: 6,
+    question: 'Why do password managers help defend against lookalike phishing domains?',
+    example: 'hxxps://g00gle-drive-share[.]example[.]com/signin',
+    options: ['They automatically patch browser bugs', 'They refuse to auto-fill stored credentials on mismatched domains', 'They encrypt your ISP router'],
+    correct: 1,
+    explanation: 'Password managers match exact origin domains and will not auto-fill on lookalikes like `g00gle-drive-share`.',
+  },
+  {
+    id: 7,
+    question: 'What does an Internationalized Domain Name prefix (`xn--`) indicate?',
+    example: 'hxxps://xn--pple-43d[.]example[.]com/account',
+    options: ['Punycode encoding that can hide Unicode homoglyph lookalike letters', 'An official enterprise security gateway', 'A compressed binary download'],
+    correct: 0,
+    explanation: 'Punycode translates non-ASCII scripts that attackers sometimes use for visual homograph spoofing.',
+  },
+  {
+    id: 8,
+    question: 'What makes Adversary-in-the-Middle (AiTM) phishing dangerous even with SMS 2FA?',
+    example: 'Reverse-proxy relays login prompt and captures session cookie after OTP entry',
+    options: ['It guesses passwords offline', 'It intercepts the authenticated session cookie in real time', 'It disables HTTPS'],
+    correct: 1,
+    explanation: 'AiTM proxies relay OTP codes and capture valid session cookies; FIDO2 passkeys prevent this via origin binding.',
+  },
+  {
+    id: 9,
+    question: 'Which MFA method provides the strongest protection against phishing domains?',
+    example: 'Origin-bound authentication prompt',
+    options: ['SMS text message codes', 'FIDO2 hardware key or passkey', 'Security questions'],
+    correct: 1,
+    explanation: 'FIDO2/WebAuthn cryptographically binds authentication to the real domain origin.',
+  },
+  {
+    id: 10,
+    question: 'You clicked a link and typed your password into a suspicious page. What should you do FIRST?',
+    example: 'Accidental submission on hxxps://cloud-verify[.]example[.]net/auth',
+    options: ['Clear browser history and hope for the best', 'Change your password from a clean session, revoke active sessions, and notify security', 'Reply to the sender asking to delete your password'],
+    correct: 1,
+    explanation: 'Immediate password rotation and session revocation limit attacker access window.',
+  },
+  {
+    id: 11,
+    question: 'Why is embedded credential syntax in a URL (`user@host`) treated as a high-risk signal?',
+    example: 'hxxps://bank[.]com@malicious-host[.]example[.]org/login',
+    options: ['Browsers authenticate to `malicious-host.example.org`, treating `bank.com` as username', 'It doubles encryption speed', 'It automatically resets cookies'],
+    correct: 0,
+    explanation: 'In RFC 3986 URI authority syntax, text before `@` is userinfo while the actual target host follows `@`.',
+  },
+  {
+    id: 12,
+    question: 'What is the safest way to inspect a suspicious SMS bank alert link?',
+    example: 'SMS: "Card locked! Confirm at hxxps://bit[.]ly/3fake99"',
+    options: ['Click it in private/incognito browsing mode', 'Ignore the link and open your bank official app or typed domain directly', 'Forward it to colleagues to test'],
+    correct: 1,
+    explanation: 'Incognito mode does not stop credential theft on fake pages; verify independently via official channels.',
+  },
+  {
+    id: 13,
+    question: 'Why should security teams check URL shorteners carefully?',
+    example: 'hxxps://tinyurl[.]com/demo-masked-target',
+    options: ['Shorteners hide the final destination hostname until redirected', 'Shorteners cannot point to HTTPS pages', 'Shorteners bypass DNS'],
+    correct: 0,
+    explanation: 'Shortened URLs mask the true registrable domain before resolution.',
+  },
+  {
+    id: 14,
+    question: 'What does PhishGuard guarantee when an ML scan predicts "Legitimate"?',
+    example: 'Risk score 12/100 (Low risk)',
+    options: ['Absolute proof the site has zero malware', 'No strong lexical phishing indicators were observed in the URL string alone', 'That the site passed a manual penetration test'],
+    correct: 1,
+    explanation: 'Lexical ML evaluates URL structure only and does not guarantee webpage safety.',
+  },
+  {
+    id: 15,
+    question: 'Why does PhishGuard store SHA-256 hashes instead of plaintext URLs on Ethereum?',
+    example: '0x4a7b...9c2e anchored on PhishGuardRegistry.sol',
+    options: ['To preserve privacy of sensitive query paths while proving record integrity', 'Because Solidity cannot store strings', 'To make transactions run without gas'],
+    correct: 0,
+    explanation: 'Hashing avoids publishing sensitive URL parameters on an immutable ledger while enabling integrity checks.',
   },
 ];
 
 export function AwarenessPage() {
-  const [selectedSegmentId, setSelectedSegmentId] = useState<string>(URL_ANATOMY_SEGMENTS[1].id);
-  const [questionIndex, setQuestionIndex] = useState(0);
+  const { isAuthenticated } = useAuth();
+  const { showToast } = useToast();
+
+  const [activeSeg, setActiveSeg] = useState(URL_ANATOMY[1]);
+  const [qIdx, setQIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
-  const [quizCompleted, setQuizCompleted] = useState(false);
+  const [completed, setCompleted] = useState(false);
 
-  const activeSegment =
-    URL_ANATOMY_SEGMENTS.find((seg) => seg.id === selectedSegmentId) ?? URL_ANATOMY_SEGMENTS[0];
-  const currentQuestion = QUIZ_QUESTIONS[questionIndex];
-  const chosenOption = answers[currentQuestion.id];
+  const currentQ = QUIZ_BANK[qIdx];
+  const selectedAns = answers[currentQ.id];
+  const score = QUIZ_BANK.filter((q) => answers[q.id] === q.correct).length;
 
-  const totalCorrect = QUIZ_QUESTIONS.filter(
-    (q) => answers[q.id] === q.correctIndex,
-  ).length;
-
-  const handleSelectOption = (optionIdx: number) => {
-    if (chosenOption !== undefined) return;
-    setAnswers((prev) => ({ ...prev, [currentQuestion.id]: optionIdx }));
-  };
-
-  const handleNextQuestion = () => {
-    if (questionIndex < QUIZ_QUESTIONS.length - 1) {
-      setQuestionIndex((prev) => prev + 1);
-    } else {
-      setQuizCompleted(true);
+  const handleFinish = async (finalAnswers: Record<number, number>) => {
+    const finalScore = QUIZ_BANK.filter((q) => finalAnswers[q.id] === q.correct).length;
+    setCompleted(true);
+    if (isAuthenticated) {
+      try {
+        await profileApi.saveQuizResult({ score: finalScore, total_questions: QUIZ_BANK.length });
+        showToast({ variant: 'success', title: 'Quiz score saved to your profile' });
+      } catch {
+        // Non-blocking save
+      }
     }
-  };
-
-  const handleResetQuiz = () => {
-    setAnswers({});
-    setQuestionIndex(0);
-    setQuizCompleted(false);
   };
 
   return (
     <div className="space-y-6">
-      {/* Intro: What is Phishing */}
       <GlassCard accent="cyan" padding="lg">
-        <div className="max-w-3xl">
-          <StatusBadge variant="info" label="Cybersecurity Awareness Center" />
-          <h2 className="mt-3 text-2xl font-bold text-text-primary">What is Phishing?</h2>
-          <p className="mt-2 text-sm leading-relaxed text-text-secondary">
-            Phishing is a social engineering attack in which adversaries craft deceptive websites,
-            emails, or text messages impersonating trusted institutions to steal credentials,
-            session tokens, financial details, or trigger malware downloads. Because modern
-            phishing kits rotate domains rapidly, combining automated ML inspection with user
-            vigilance is essential.
-          </p>
-        </div>
+        <StatusBadge variant="info" label="Cybersecurity Education Portal" />
+        <h2 className="mt-3 text-2xl font-bold text-text-primary">
+          Cybersecurity Awareness &amp; Phishing Defense
+        </h2>
+        <p className="mt-2 max-w-3xl text-sm text-text-secondary">
+          Learn how phishing, smishing, quishing, social engineering, and lookalike websites operate,
+          how to protect your passwords and identity, and test yourself on 15 safe scenarios.
+        </p>
       </GlassCard>
 
-      {/* Common Types of Phishing */}
-      <div>
-        <h3 className="mb-3 text-base font-semibold text-text-primary">
-          Common Types of Phishing Attacks
-        </h3>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {PHISHING_TYPES.map((item) => {
-            const Icon = item.icon;
-            return (
-              <GlassCard key={item.title} hover>
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-accent-primary/30 bg-accent-primary/10 text-accent-primary">
-                  <Icon className="h-5 w-5" />
-                </div>
-                <h4 className="mt-3.5 text-sm font-semibold text-text-primary">{item.title}</h4>
-                <p className="mt-1.5 text-xs leading-relaxed text-text-muted">
-                  {item.description}
-                </p>
-              </GlassCard>
-            );
-          })}
-        </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        {EDUCATIONAL_TOPICS.map((t) => {
+          const Icon = t.icon;
+          return (
+            <GlassCard key={t.title} hover padding="sm">
+              <Icon className="h-5 w-5 text-accent-primary" />
+              <h3 className="mt-3 text-xs font-bold text-text-primary">{t.title}</h3>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-text-muted">{t.text}</p>
+            </GlassCard>
+          );
+        })}
       </div>
 
-      {/* How Phishing Links Deceive Users (Interactive Anatomy) */}
       <GlassCard accent="violet" padding="lg">
-        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-          <div>
-            <h3 className="text-lg font-bold text-text-primary">
-              How Phishing Links Deceive Users
-            </h3>
-            <p className="mt-0.5 text-xs text-text-muted">
-              Select any segment of this fictional, non-clickable defanged URL to inspect the
-              deception technique.
-            </p>
-          </div>
-          <span className="font-mono text-[11px] text-text-muted">
-            Non-clickable educational sample
-          </span>
+        <h3 className="text-lg font-bold text-text-primary">Interactive Deceptive URL Breakdown</h3>
+        <p className="text-xs text-text-muted">Click any non-clickable segment below to inspect how attackers craft misleading links.</p>
+        <div className="mt-4 flex flex-wrap gap-1.5 rounded-2xl border border-border-subtle bg-bg-secondary/70 p-4 font-mono text-xs">
+          {URL_ANATOMY.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveSeg(item)}
+              className={`rounded-lg px-2.5 py-1.5 ${
+                activeSeg.id === item.id
+                  ? 'border border-accent-primary bg-accent-primary/15 text-accent-primary'
+                  : 'bg-bg-elevated text-text-secondary'
+              }`}
+            >
+              {item.seg}
+            </button>
+          ))}
         </div>
-
-        <div className="mt-5 flex flex-wrap items-center gap-1.5 rounded-2xl border border-border-subtle bg-bg-secondary/70 p-4 font-mono text-xs sm:text-sm">
-          {URL_ANATOMY_SEGMENTS.map((seg) => {
-            const isSelected = seg.id === activeSegment.id;
-            return (
-              <button
-                key={seg.id}
-                type="button"
-                onClick={() => setSelectedSegmentId(seg.id)}
-                className={`rounded-lg px-2.5 py-1.5 text-left transition-all ${
-                  isSelected
-                    ? 'border border-accent-primary bg-accent-primary/15 text-accent-primary shadow-glow'
-                    : 'border border-transparent bg-bg-elevated/80 text-text-secondary hover:border-border-strong'
-                }`}
-              >
-                {seg.text}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="mt-4 rounded-xl border border-border-subtle bg-bg-secondary/40 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-text-primary">{activeSegment.label}</p>
-            <StatusBadge variant="warning" label={activeSegment.risk} />
-          </div>
-          <p className="mt-2 text-xs leading-relaxed text-text-secondary sm:text-sm">
-            {activeSegment.explanation}
-          </p>
+        <div className="mt-3 rounded-xl border border-border-subtle bg-bg-secondary/40 p-3.5 text-xs">
+          <p className="font-bold text-text-primary">{activeSeg.name}</p>
+          <p className="mt-1 text-text-secondary">{activeSeg.detail}</p>
         </div>
       </GlassCard>
 
-      {/* How to Identify + Security Best Practices */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <GlassCard className="lg:col-span-6">
-          <div className="flex items-center gap-2">
-            <Eye className="h-5 w-5 text-accent-primary" />
-            <h3 className="text-base font-semibold text-text-primary">
-              How to Identify Suspicious URLs
-            </h3>
-          </div>
-          <ul className="mt-4 space-y-3">
-            {SUSPICIOUS_INDICATORS.map((tip) => (
-              <li
-                key={tip}
-                className="flex items-start gap-2.5 text-xs leading-relaxed text-text-secondary sm:text-sm"
-              >
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-status-warning" />
-                <span>{tip}</span>
-              </li>
-            ))}
-          </ul>
-        </GlassCard>
-
-        <GlassCard className="lg:col-span-6">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-status-success" />
-            <h3 className="text-base font-semibold text-text-primary">
-              What to Do After Clicking a Suspicious Link
-            </h3>
-          </div>
-          <ol className="mt-4 space-y-3">
-            {INCIDENT_STEPS.map((step, idx) => (
-              <li
-                key={step}
-                className="flex items-start gap-3 text-xs leading-relaxed text-text-secondary sm:text-sm"
-              >
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-accent-primary/40 bg-accent-primary/10 font-mono text-[11px] font-bold text-accent-primary">
-                  {idx + 1}
-                </span>
-                <span>{step}</span>
-              </li>
-            ))}
-          </ol>
-        </GlassCard>
-      </div>
-
-      {/* Email, Password, Safe Browsing Tips */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <GlassCard hover>
-          <div className="flex items-center gap-2 text-accent-primary">
-            <MailWarning className="h-5 w-5" />
-            <h3 className="text-sm font-semibold text-text-primary">Email Security Tips</h3>
-          </div>
-          <ul className="mt-3 space-y-2 text-xs leading-relaxed text-text-muted">
-            <li>• Inspect the full sender email domain, not just the display name.</li>
-            <li>• Never open unexpected macro-enabled documents or ZIP archives.</li>
-            <li>• Verify urgent payment or password requests through a separate channel.</li>
-          </ul>
-        </GlassCard>
-
-        <GlassCard hover>
-          <div className="flex items-center gap-2 text-accent-secondary">
-            <KeyRound className="h-5 w-5" />
-            <h3 className="text-sm font-semibold text-text-primary">Password Security Tips</h3>
-          </div>
-          <ul className="mt-3 space-y-2 text-xs leading-relaxed text-text-muted">
-            <li>• Use unique 14+ character passphrases stored in a reputable password manager.</li>
-            <li>• Password managers refuse to auto-fill on lookalike phishing domains.</li>
-            <li>• Prefer FIDO2 passkeys or authenticator apps over SMS one-time codes.</li>
-          </ul>
-        </GlassCard>
-
-        <GlassCard hover>
-          <div className="flex items-center gap-2 text-status-success">
-            <GlobeLock className="h-5 w-5" />
-            <h3 className="text-sm font-semibold text-text-primary">Safe Browsing Guidelines</h3>
-          </div>
-          <ul className="mt-3 space-y-2 text-xs leading-relaxed text-text-muted">
-            <li>• Keep browser security patches and DNS filtering active.</li>
-            <li>• Scan unfamiliar links with PhishGuard before loading them directly.</li>
-            <li>• Bookmark banking, cloud, and university login portals instead of using search ads.</li>
-          </ul>
-        </GlassCard>
-      </div>
-
-      {/* Interactive Phishing Awareness Quiz (Fictional Non-Clickable Examples) */}
+      {/* 15-Question Quiz */}
       <GlassCard accent="cyan" padding="lg">
-        <div className="flex flex-col justify-between gap-3 border-b border-border-subtle pb-4 sm:flex-row sm:items-center">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-4">
           <div>
-            <span className="font-mono text-xs font-semibold uppercase tracking-wider text-accent-primary">
-              Interactive Training Module
+            <span className="font-mono text-xs font-semibold uppercase text-accent-primary">
+              15-Question Interactive Assessment
             </span>
-            <h3 className="mt-1 text-lg font-bold text-text-primary">
-              Phishing Detection Awareness Quiz
-            </h3>
-            <p className="text-xs text-text-muted">
-              All examples below are fictional and defanged (`hxxps://`, `[.]`) — strictly
-              non-clickable for safety.
-            </p>
+            <h3 className="mt-0.5 text-lg font-bold text-text-primary">Cybersecurity Awareness Quiz</h3>
           </div>
-          <span className="font-mono text-xs font-semibold text-text-secondary">
-            Question {Math.min(questionIndex + 1, QUIZ_QUESTIONS.length)} of {QUIZ_QUESTIONS.length}
+          <span className="font-mono text-xs text-text-muted">
+            Question {qIdx + 1} / {QUIZ_BANK.length}
           </span>
         </div>
 
-        {quizCompleted ? (
+        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-bg-secondary">
+          <div
+            className="h-full bg-accent-primary transition-all"
+            style={{ width: `${Math.round(((qIdx + (completed ? 1 : 0)) / QUIZ_BANK.length) * 100)}%` }}
+          />
+        </div>
+
+        {completed ? (
           <div className="py-8 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-accent-primary/40 bg-accent-primary/10 text-accent-primary">
-              <Award className="h-7 w-7" />
-            </div>
-            <h4 className="mt-4 text-xl font-bold text-text-primary">
-              Quiz Complete: {totalCorrect} / {QUIZ_QUESTIONS.length} Correct
+            <Award className="mx-auto h-12 w-12 text-accent-primary" />
+            <h4 className="mt-3 text-xl font-bold text-text-primary">
+              Final Score: {score} / {QUIZ_BANK.length} ({Math.round((score / QUIZ_BANK.length) * 100)}%)
             </h4>
-            <p className="mx-auto mt-2 max-w-lg text-sm text-text-muted">
-              {totalCorrect === QUIZ_QUESTIONS.length
-                ? 'Excellent threat recognition. You correctly spotted domain spoofing, TLS misconceptions, and containment priorities.'
-                : 'Review the URL anatomy section above and retake the quiz to reinforce safe verification habits.'}
+            <p className="mt-1 text-xs text-text-muted">
+              {isAuthenticated
+                ? 'Your attempt was saved to your Profile quiz history.'
+                : 'Sign in to persist quiz history on your profile.'}
             </p>
             <button
               type="button"
-              onClick={handleResetQuiz}
-              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-accent-primary px-5 py-2.5 text-xs font-bold text-white dark:text-slate-950"
+              onClick={() => {
+                setAnswers({});
+                setQIdx(0);
+                setCompleted(false);
+              }}
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-accent-primary px-5 py-2.5 text-xs font-bold text-white dark:text-slate-950"
             >
               <RotateCcw className="h-4 w-4" />
-              <span>Retake Quiz</span>
+              <span>Retry Quiz</span>
             </button>
           </div>
         ) : (
-          <div className="mt-5 space-y-5">
-            <p className="text-sm font-medium text-text-primary">{currentQuestion.scenario}</p>
-
-            <div className="rounded-xl border border-border-subtle bg-bg-secondary/70 px-4 py-3 font-mono text-xs text-accent-primary select-all">
-              {currentQuestion.fictionalExample}
+          <div className="mt-5 space-y-4">
+            <p className="text-sm font-semibold text-text-primary">{currentQ.question}</p>
+            <div className="rounded-xl border border-border-subtle bg-bg-secondary/65 p-3 font-mono text-xs text-accent-primary">
+              {currentQ.example}
             </div>
-
-            <div className="space-y-2.5">
-              {currentQuestion.options.map((option, idx) => {
-                const isAnswered = chosenOption !== undefined;
-                const isSelected = chosenOption === idx;
-                const isCorrect = idx === currentQuestion.correctIndex;
-
-                let optionClasses =
-                  'border-border-subtle bg-bg-elevated/80 text-text-secondary hover:border-accent-primary/40 hover:text-text-primary';
-
-                if (isAnswered) {
-                  if (isCorrect) {
-                    optionClasses =
-                      'border-status-success/50 bg-status-success/10 text-text-primary';
-                  } else if (isSelected && !isCorrect) {
-                    optionClasses =
-                      'border-status-danger/50 bg-status-danger/10 text-text-primary';
-                  } else {
-                    optionClasses = 'border-border-subtle bg-bg-secondary/30 text-text-muted';
-                  }
+            <div className="space-y-2">
+              {currentQ.options.map((opt, idx) => {
+                const answered = selectedAns !== undefined;
+                const isSelected = selectedAns === idx;
+                const isCorrect = idx === currentQ.correct;
+                let cls = 'border-border-subtle bg-bg-elevated text-text-secondary hover:border-accent-primary/40';
+                if (answered) {
+                  if (isCorrect) cls = 'border-status-success/50 bg-status-success/10 text-text-primary';
+                  else if (isSelected) cls = 'border-status-danger/50 bg-status-danger/10 text-text-primary';
                 }
-
                 return (
                   <button
-                    key={option}
+                    key={opt}
                     type="button"
-                    disabled={isAnswered}
-                    onClick={() => handleSelectOption(idx)}
-                    className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-xs font-medium transition-colors sm:text-sm ${optionClasses}`}
+                    disabled={answered}
+                    onClick={() => setAnswers((p) => ({ ...p, [currentQ.id]: idx }))}
+                    className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-xs font-medium ${cls}`}
                   >
-                    <span>{option}</span>
-                    {isAnswered && isCorrect && (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-status-success" />
-                    )}
-                    {isAnswered && isSelected && !isCorrect && (
-                      <XCircle className="h-4 w-4 shrink-0 text-status-danger" />
-                    )}
+                    <span>{opt}</span>
+                    {answered && isCorrect && <CheckCircle2 className="h-4 w-4 text-status-success" />}
+                    {answered && isSelected && !isCorrect && <XCircle className="h-4 w-4 text-status-danger" />}
                   </button>
                 );
               })}
             </div>
 
-            {chosenOption !== undefined && (
-              <div className="flex flex-col justify-between gap-4 rounded-xl border border-accent-primary/30 bg-accent-primary/5 p-4 sm:flex-row sm:items-center">
-                <p className="text-xs leading-relaxed text-text-secondary">
+            {selectedAns !== undefined && (
+              <div className="flex flex-col justify-between gap-3 rounded-xl border border-accent-primary/30 bg-accent-primary/5 p-3.5 text-xs sm:flex-row sm:items-center">
+                <p className="text-text-secondary">
                   <strong className="text-text-primary">Explanation: </strong>
-                  {currentQuestion.explanation}
+                  {currentQ.explanation}
                 </p>
                 <button
                   type="button"
-                  onClick={handleNextQuestion}
-                  className="shrink-0 rounded-xl bg-accent-primary px-4 py-2 text-xs font-bold text-white dark:text-slate-950"
+                  onClick={() => {
+                    if (qIdx < QUIZ_BANK.length - 1) setQIdx((p) => p + 1);
+                    else void handleFinish(answers);
+                  }}
+                  className="shrink-0 rounded-xl bg-accent-primary px-4 py-2 font-bold text-white dark:text-slate-950"
                 >
-                  {questionIndex < QUIZ_QUESTIONS.length - 1 ? 'Next Question' : 'View Results'}
+                  {qIdx < QUIZ_BANK.length - 1 ? 'Next Question' : 'Finish Quiz'}
                 </button>
               </div>
             )}

@@ -3,116 +3,143 @@ pragma solidity ^0.8.24;
 
 /**
  * @title PhishGuardRegistry
- * @notice Tamper-evident registry storing cryptographic SHA-256 digests and ML verdicts
- *         for URL phishing inspections without exposing sensitive raw query payloads.
+ * @notice Append-only, tamper-evident Ethereum registry storing cryptographic scan
+ *         hashes and ML phishing predictions. Only authorized recorder accounts can submit
+ *         records, duplicates are rejected, and existing records cannot be modified or deleted.
  */
 contract PhishGuardRegistry {
     struct ScanRecord {
-        uint256 recordId;
-        string scanId;
+        bytes32 scanIdHash;
         bytes32 urlHash;
+        bytes32 recordHash;
         string prediction;
         uint8 riskScore;
-        string modelVersion;
         uint256 timestamp;
-        address recordedBy;
+        address recorder;
     }
 
-    ScanRecord[] private _records;
-    mapping(bytes32 => uint256[]) private _recordIdsByUrlHash;
+    address public owner;
+    mapping(address => bool) public authorizedRecorders;
 
+    bytes32[] private _scanIds;
+    mapping(bytes32 => ScanRecord) private _records;
+    mapping(bytes32 => bool) private _exists;
+
+    event RecorderAuthorizationUpdated(address indexed account, bool authorized);
     event ScanRecorded(
-        uint256 indexed recordId,
-        string scanId,
+        bytes32 indexed scanIdHash,
         bytes32 indexed urlHash,
+        bytes32 recordHash,
         string prediction,
         uint8 riskScore,
-        string modelVersion,
         uint256 timestamp,
-        address indexed recordedBy
+        address indexed recorder
     );
 
-    /**
-     * @notice Anchor a new ML scan verdict onto the Ethereum ledger.
-     */
-    function recordScan(
-        string calldata scanId,
-        bytes32 urlHash,
-        string calldata prediction,
-        uint8 riskScore,
-        string calldata modelVersion
-    ) external returns (uint256 recordId) {
-        require(bytes(scanId).length > 0, "scanId cannot be empty");
-        require(urlHash != bytes32(0), "urlHash cannot be zero");
-        require(riskScore <= 100, "riskScore must be <= 100");
-        require(bytes(prediction).length > 0, "prediction cannot be empty");
+    modifier onlyOwner() {
+        require(msg.sender == owner, "Caller is not contract owner");
+        _;
+    }
 
-        recordId = _records.length + 1;
-        uint256 currentTimestamp = block.timestamp;
-
-        _records.push(
-            ScanRecord({
-                recordId: recordId,
-                scanId: scanId,
-                urlHash: urlHash,
-                prediction: prediction,
-                riskScore: riskScore,
-                modelVersion: modelVersion,
-                timestamp: currentTimestamp,
-                recordedBy: msg.sender
-            })
+    modifier onlyAuthorized() {
+        require(
+            msg.sender == owner || authorizedRecorders[msg.sender],
+            "Caller is not an authorized recorder"
         );
+        _;
+    }
 
-        _recordIdsByUrlHash[urlHash].push(recordId);
+    constructor() {
+        owner = msg.sender;
+        authorizedRecorders[msg.sender] = true;
+        emit RecorderAuthorizationUpdated(msg.sender, true);
+    }
+
+    function setAuthorizedRecorder(address account, bool authorized) external onlyOwner {
+        require(account != address(0), "Invalid recorder address");
+        authorizedRecorders[account] = authorized;
+        emit RecorderAuthorizationUpdated(account, authorized);
+    }
+
+    function recordScan(
+        bytes32 scanIdHash,
+        bytes32 urlHash,
+        bytes32 recordHash,
+        string calldata prediction,
+        uint8 riskScore
+    ) external onlyAuthorized {
+        require(scanIdHash != bytes32(0), "scanIdHash cannot be zero");
+        require(urlHash != bytes32(0), "urlHash cannot be zero");
+        require(recordHash != bytes32(0), "recordHash cannot be zero");
+        require(!_exists[scanIdHash], "Duplicate scan record");
+        require(bytes(prediction).length > 0, "prediction cannot be empty");
+        require(riskScore <= 100, "riskScore must be <= 100");
+
+        uint256 blockTs = block.timestamp;
+        _records[scanIdHash] = ScanRecord({
+            scanIdHash: scanIdHash,
+            urlHash: urlHash,
+            recordHash: recordHash,
+            prediction: prediction,
+            riskScore: riskScore,
+            timestamp: blockTs,
+            recorder: msg.sender
+        });
+        _exists[scanIdHash] = true;
+        _scanIds.push(scanIdHash);
 
         emit ScanRecorded(
-            recordId,
-            scanId,
+            scanIdHash,
             urlHash,
+            recordHash,
             prediction,
             riskScore,
-            modelVersion,
-            currentTimestamp,
+            blockTs,
             msg.sender
         );
     }
 
-    function getRecordCount() external view returns (uint256) {
-        return _records.length;
+    function scanExists(bytes32 scanIdHash) external view returns (bool) {
+        return _exists[scanIdHash];
     }
 
-    function getRecord(uint256 index) external view returns (ScanRecord memory) {
-        require(index < _records.length, "Record index out of bounds");
-        return _records[index];
+    function getScan(bytes32 scanIdHash) external view returns (ScanRecord memory) {
+        require(_exists[scanIdHash], "Scan record does not exist");
+        return _records[scanIdHash];
     }
 
-    function verifyByUrlHash(
-        bytes32 urlHash
-    )
-        external
-        view
-        returns (
-            bool exists,
-            uint256 latestRecordId,
-            uint8 riskScore,
-            string memory prediction,
-            uint256 timestamp,
-            string memory modelVersion
-        )
-    {
-        uint256[] storage ids = _recordIdsByUrlHash[urlHash];
-        if (ids.length == 0) {
-            return (false, 0, 0, "", 0, "");
+    function verifyRecordHash(
+        bytes32 scanIdHash,
+        bytes32 expectedRecordHash
+    ) external view returns (bool exists, bool matches, bytes32 storedRecordHash) {
+        if (!_exists[scanIdHash]) {
+            return (false, false, bytes32(0));
         }
-        uint256 id = ids[ids.length - 1];
-        ScanRecord storage rec = _records[id - 1];
-        return (
-            true,
-            rec.recordId,
-            rec.riskScore,
-            rec.prediction,
-            rec.timestamp,
-            rec.modelVersion
-        );
+        bytes32 stored = _records[scanIdHash].recordHash;
+        return (true, stored == expectedRecordHash, stored);
+    }
+
+    function getTotalRecords() external view returns (uint256) {
+        return _scanIds.length;
+    }
+
+    function getRecordIds(
+        uint256 offset,
+        uint256 limit
+    ) external view returns (bytes32[] memory ids) {
+        uint256 total = _scanIds.length;
+        if (offset >= total || limit == 0) {
+            return new bytes32[](0);
+        }
+        uint256 end = offset + limit;
+        if (end > total) {
+            end = total;
+        }
+        uint256 count = end - offset;
+        ids = new bytes32[](count);
+        for (uint256 i = 0; i < count; i++) {
+            ids[i] = _scanIds[offset + i];
+        }
+        return ids;
     }
 }

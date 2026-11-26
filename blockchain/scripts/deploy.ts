@@ -24,15 +24,20 @@ async function main() {
 
   const deploymentsDir = path.resolve(__dirname, "../deployments");
   fs.mkdirSync(deploymentsDir, { recursive: true });
-  const latestPath = path.join(deploymentsDir, "latest.json");
-  fs.writeFileSync(latestPath, JSON.stringify(deploymentPayload, null, 2));
+  fs.writeFileSync(
+    path.join(deploymentsDir, "latest.json"),
+    JSON.stringify(deploymentPayload, null, 2)
+  );
 
-  // Mirror contract artifact to backend/app/contracts for seamless FastAPI loading
   const backendContractsDir = path.resolve(__dirname, "../../backend/app/contracts");
   fs.mkdirSync(backendContractsDir, { recursive: true });
   fs.writeFileSync(
     path.join(backendContractsDir, "PhishGuardRegistry.json"),
-    JSON.stringify({ abi: artifact.abi, address, chainId: Number(chainNetwork.chainId) }, null, 2)
+    JSON.stringify(
+      { abi: artifact.abi, address, chainId: Number(chainNetwork.chainId) },
+      null,
+      2
+    )
   );
 
   console.log(`PhishGuardRegistry deployed to ${address} on chainId=${chainNetwork.chainId}`);

@@ -7,7 +7,7 @@ export function formatNumber(value: number | null | undefined): string {
 
 export function formatPercent(value: number | null | undefined, decimals = 1): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '—';
-  const normalized = value <= 1 && value > 0 ? value * 100 : value;
+  const normalized = value <= 1 && value >= 0 ? value * 100 : value;
   return `${normalized.toFixed(decimals)}%`;
 }
 
@@ -26,59 +26,52 @@ export function truncateMiddle(text: string, startChars = 10, endChars = 6): str
   return `${text.slice(0, startChars)}...${text.slice(-endChars)}`;
 }
 
-function escapeCsvField(value: string | number | null | undefined): string {
+function escapeCsv(value: string | number | null | undefined): string {
   const str = value === undefined || value === null ? '' : String(value);
-  if (/[",\n\r]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
+  return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
 }
 
-export function exportScansToCsv(scans: ScanResult[]): void {
+export function exportScansToCsv(scans: ScanResult[], filename = 'phishguard-scans.csv'): void {
   const headers = [
     'Scan ID',
+    'Scan Type',
     'Hostname',
     'Redacted URL',
     'Prediction',
     'Risk Score',
+    'Risk Level',
     'Phishing Probability (%)',
-    'Confidence (%)',
     'Model Name',
     'Model Version',
-    'Analyzed At',
+    'Created At',
     'Blockchain Status',
     'Transaction Hash',
-    'URL SHA-256',
+    'URL Hash',
   ];
-
-  const rows = scans.map((item) => [
-    item.scanId,
-    item.hostname,
-    item.redactedUrl,
-    item.prediction,
-    item.riskScore,
-    (item.phishingProbability * 100).toFixed(2),
-    (item.confidence * 100).toFixed(2),
-    item.modelName,
-    item.modelVersion,
-    item.analyzedAt,
-    item.blockchainStatus,
-    item.blockchainTxHash ?? '',
-    item.urlSha256,
+  const rows = scans.map((s) => [
+    s.scanId,
+    s.scanType,
+    s.hostname,
+    s.redactedUrl,
+    s.prediction,
+    s.riskScore,
+    s.riskLevel,
+    (s.phishingProbability * 100).toFixed(2),
+    s.modelName,
+    s.modelVersion,
+    s.createdAt,
+    s.blockchainStatus,
+    s.transactionHash ?? '',
+    s.urlHash,
   ]);
-
-  const csvContent = [
-    headers.map(escapeCsvField).join(','),
-    ...rows.map((row) => row.map(escapeCsvField).join(',')),
-  ].join('\n');
-
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const csv = [headers.map(escapeCsv).join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `phishguard-scans-${new Date().toISOString().slice(0, 10)}.csv`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }

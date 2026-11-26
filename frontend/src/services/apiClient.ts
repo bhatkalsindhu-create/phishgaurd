@@ -1,117 +1,152 @@
 export class ApiError extends Error {
   public readonly status?: number;
   public readonly code: string;
-  public readonly isServiceUnavailable: boolean;
 
-  constructor(options: {
-    message: string;
-    code: string;
-    status?: number;
-    isServiceUnavailable?: boolean;
-  }) {
+  constructor(options: { message: string; code: string; status?: number }) {
     super(options.message);
     this.name = 'ApiError';
     this.code = options.code;
     this.status = options.status;
-    this.isServiceUnavailable = options.isServiceUnavailable ?? false;
   }
 }
 
-const RAW_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() ?? '';
+const RAW_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() || '/api';
 const REQUEST_TIMEOUT_MS = Number(import.meta.env.VITE_REQUEST_TIMEOUT_MS ?? 45000);
 
-function normalizeApiBaseUrl(raw: string): string {
-  if (!raw) return '';
-  const cleaned = raw.replace(/\/+$/, '');
-  if (cleaned.endsWith('/api/v1')) return cleaned;
-  return `${cleaned}/api/v1`;
+function normalizeBase(raw: string): string {
+  const clean = raw.replace(/\/+$/, '');
+  if (clean.endsWith('/api')) return clean;
+  if (clean.endsWith('/api/v1')) return clean.replace(/\/v1$/, '');
+  return `${clean}/api`;
 }
 
 export const apiConfig = {
-  baseUrl: normalizeApiBaseUrl(RAW_BASE_URL),
-  isConfigured: RAW_BASE_URL.length > 0,
-  plannedEndpoint: 'http://localhost:8000/api/v1',
+  baseUrl: normalizeBase(RAW_BASE),
 };
 
-interface RequestOptions extends Omit<RequestInit, 'body'> {
-  body?: unknown;
-  query?: Record<string, string | number | undefined>;
+let inMemoryAccessToken: string | null = null;
+let inMemoryCsrfToken: string | null = null;
+let refreshHandler: (() => Promise<boolean>) | null = null;
+
+export function setAuthMemoryTokens(access: string | null, csrf: string | null) {
+  inMemoryAccessToken = access;
+  inMemoryCsrfToken = csrf;
+}
+
+export function registerRefreshHandler(fn: (() => Promise<boolean>) | null) {
+  refreshHandler = fn;
+}
+
+function getCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
 }
 
 function buildUrl(path: string, query?: Record<string, string | number | undefined>): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  const fullUrl = `${apiConfig.baseUrl}${normalizedPath}`;
-  if (!query) return fullUrl;
-
+  const full = `${apiConfig.baseUrl}${normalizedPath}`;
+  if (!query) return full;
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined && value !== '') {
-      params.set(key, String(value));
+  for (const [k, v] of Object.entries(query)) {
+    if (v !== undefined && v !== '') {
+      params.set(k, String(v));
     }
   }
   const qs = params.toString();
-  return qs ? `${fullUrl}?${qs}` : fullUrl;
+  return qs ? `${full}?${qs}` : full;
+}
+
+interface RequestOptions extends Omit<RequestInit, 'body'> {
+  body?: unknown;
+  query?: Record<string, string | number | undefined>;
+  skipAuthRefresh?: boolean;
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  if (!apiConfig.isConfigured) {
-    throw new ApiError({
-      code: 'BACKEND_NOT_CONFIGURED',
-      isServiceUnavailable: true,
-      message:
-        'Backend API service is not connected. Start the FastAPI server and set VITE_API_BASE_URL to enable live data.',
-    });
-  }
-
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
+  const method = (options.method ?? 'GET').toUpperCase();
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    ...(options.headers as Record<string, string> | undefined),
+  };
+
+  if (inMemoryAccessToken) {
+    headers.Authorization = `Bearer ${inMemoryAccessToken}`;
+  }
+  const csrf = inMemoryCsrfToken || getCookie('csrf_token');
+  if (csrf && method !== 'GET' && method !== 'HEAD') {
+    headers['X-CSRF-Token'] = csrf;
+  }
+
   try {
-    const response = await fetch(buildUrl(path, options.query), {
-      method: options.method ?? 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        ...options.headers,
-      },
+    const res = await fetch(buildUrl(path, options.query), {
+      method,
+      credentials: 'include',
+      headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-      signal: controller.signal,
+      signal: options.signal ?? controller.signal,
     });
 
-    if (!response.ok) {
-      let detail = `Request failed with status ${response.status}`;
-      try {
-        const errorPayload = (await response.json()) as { detail?: string; message?: string };
-        detail = errorPayload.detail ?? errorPayload.message ?? detail;
-      } catch {
-        // Keep HTTP fallback message
+    if (res.status === 401 && !options.skipAuthRefresh && refreshHandler) {
+      const refreshed = await refreshHandler();
+      if (refreshed) {
+        return apiRequest<T>(path, { ...options, skipAuthRefresh: true });
       }
-      throw new ApiError({
-        status: response.status,
-        code: `HTTP_${response.status}`,
-        isServiceUnavailable: response.status >= 500,
-        message: detail,
-      });
     }
 
-    return (await response.json()) as T;
-  } catch (err) {
-    if (err instanceof ApiError) {
-      throw err;
+    if (!res.ok) {
+      let detail = `Request failed (${res.status})`;
+      try {
+        const errJson = (await res.json()) as { detail?: string; message?: string };
+        detail = errJson.detail || errJson.message || detail;
+      } catch {
+        // Fallback to HTTP status
+      }
+      throw new ApiError({ status: res.status, code: `HTTP_${res.status}`, message: detail });
     }
+
+    if (res.status === 204) return undefined as T;
+    return (await res.json()) as T;
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw new ApiError({
-        code: 'REQUEST_TIMEOUT',
-        isServiceUnavailable: true,
-        message: 'Backend request timed out. Verify that the FastAPI server is responding.',
+        code: 'TIMEOUT_OR_ABORTED',
+        message: 'Request was cancelled or timed out while waiting for backend.',
       });
     }
     throw new ApiError({
-      code: 'SERVICE_UNREACHABLE',
-      isServiceUnavailable: true,
+      code: 'NETWORK_ERROR',
       message: 'Unable to reach the FastAPI backend service. Verify the server is running.',
     });
   } finally {
     window.clearTimeout(timeout);
   }
+}
+
+export async function downloadApiFile(path: string, filename: string): Promise<void> {
+  const headers: Record<string, string> = {};
+  if (inMemoryAccessToken) headers.Authorization = `Bearer ${inMemoryAccessToken}`;
+
+  const res = await fetch(buildUrl(path), {
+    method: 'GET',
+    credentials: 'include',
+    headers,
+  });
+  if (!res.ok) {
+    throw new ApiError({ status: res.status, code: `HTTP_${res.status}`, message: 'Download failed.' });
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }

@@ -1,0 +1,1214 @@
+{
+  "dataset": {
+    "name": "UCI PhiUSIIL Phishing URL Dataset",
+    "sourceUrl": "https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset",
+    "citation": "Prasad, A., & Chandra, S. (2024). PhiUSIIL Phishing URL (Website) [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C55D0Q (CC BY 4.0).",
+    "license": "CC BY 4.0",
+    "labelMapping": {
+      "rawDataset": {
+        "1": "Legitimate",
+        "0": "Phishing"
+      },
+      "normalizedModelTarget": {
+        "0": "Legitimate",
+        "1": "Phishing"
+      }
+    },
+    "splitStrategy": "Domain-grouped GroupShuffleSplit (70% train / 15% validation / 15% test)",
+    "totalSamples": 30000,
+    "trainingSamples": 20624,
+    "validationSamples": 5200,
+    "testingSamples": 4176,
+    "legitimateSamples": 15000,
+    "phishingSamples": 15000,
+    "featureCount": 17,
+    "phishingRatio": 0.5,
+    "mode": "quick_balanced"
+  },
+  "activeModel": {
+    "name": "Logistic Regression",
+    "version": "2.0.0",
+    "trainedAt": "2026-11-25T04:40:45.028697+00:00",
+    "selectionCriterion": "Highest validation F1-score",
+    "classificationThreshold": 0.5,
+    "accuracy": 0.842,
+    "precision": 0.911,
+    "recall": 0.7585,
+    "f1Score": 0.8278,
+    "rocAuc": 0.9051,
+    "trainingDurationSeconds": 1.062,
+    "predictionLatencyMsPerUrl": 0.0339
+  },
+  "validationModels": [
+    {
+      "modelName": "Logistic Regression",
+      "accuracy": 0.8538,
+      "precision": 0.9163,
+      "recall": 0.7836,
+      "f1Score": 0.8448,
+      "rocAuc": 0.9163,
+      "falsePositiveRate": 0.0738,
+      "falseNegativeRate": 0.2164,
+      "trainingDurationSeconds": 1.062,
+      "predictionLatencyMsPerUrl": 0.0322,
+      "confusionMatrix": {
+        "truePositive": 2068,
+        "falsePositive": 189,
+        "trueNegative": 2372,
+        "falseNegative": 571
+      },
+      "rocCurve": [
+        {
+          "fpr": 0.0,
+          "tpr": 0.0
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.0837
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.1512
+        },
+        {
+          "fpr": 0.0004,
+          "tpr": 0.2653
+        },
+        {
+          "fpr": 0.0004,
+          "tpr": 0.316
+        },
+        {
+          "fpr": 0.0008,
+          "tpr": 0.402
+        },
+        {
+          "fpr": 0.0012,
+          "tpr": 0.454
+        },
+        {
+          "fpr": 0.0016,
+          "tpr": 0.5051
+        },
+        {
+          "fpr": 0.002,
+          "tpr": 0.5525
+        },
+        {
+          "fpr": 0.0051,
+          "tpr": 0.5987
+        },
+        {
+          "fpr": 0.007,
+          "tpr": 0.6525
+        },
+        {
+          "fpr": 0.0109,
+          "tpr": 0.665
+        },
+        {
+          "fpr": 0.0141,
+          "tpr": 0.6866
+        },
+        {
+          "fpr": 0.018,
+          "tpr": 0.7075
+        },
+        {
+          "fpr": 0.0219,
+          "tpr": 0.726
+        },
+        {
+          "fpr": 0.0277,
+          "tpr": 0.7336
+        },
+        {
+          "fpr": 0.0328,
+          "tpr": 0.7469
+        },
+        {
+          "fpr": 0.0398,
+          "tpr": 0.759
+        },
+        {
+          "fpr": 0.048,
+          "tpr": 0.7662
+        },
+        {
+          "fpr": 0.0601,
+          "tpr": 0.7738
+        },
+        {
+          "fpr": 0.0676,
+          "tpr": 0.7795
+        },
+        {
+          "fpr": 0.0773,
+          "tpr": 0.7855
+        },
+        {
+          "fpr": 0.0851,
+          "tpr": 0.7912
+        },
+        {
+          "fpr": 0.0945,
+          "tpr": 0.7988
+        },
+        {
+          "fpr": 0.1132,
+          "tpr": 0.8033
+        },
+        {
+          "fpr": 0.1222,
+          "tpr": 0.8109
+        },
+        {
+          "fpr": 0.1378,
+          "tpr": 0.817
+        },
+        {
+          "fpr": 0.1484,
+          "tpr": 0.823
+        },
+        {
+          "fpr": 0.1562,
+          "tpr": 0.828
+        },
+        {
+          "fpr": 0.1644,
+          "tpr": 0.8348
+        },
+        {
+          "fpr": 0.1777,
+          "tpr": 0.8412
+        },
+        {
+          "fpr": 0.1945,
+          "tpr": 0.8469
+        },
+        {
+          "fpr": 0.2089,
+          "tpr": 0.8522
+        },
+        {
+          "fpr": 0.2226,
+          "tpr": 0.8583
+        },
+        {
+          "fpr": 0.237,
+          "tpr": 0.8628
+        },
+        {
+          "fpr": 0.2464,
+          "tpr": 0.8674
+        },
+        {
+          "fpr": 0.2659,
+          "tpr": 0.8757
+        },
+        {
+          "fpr": 0.2831,
+          "tpr": 0.8806
+        },
+        {
+          "fpr": 0.2999,
+          "tpr": 0.8863
+        },
+        {
+          "fpr": 0.3155,
+          "tpr": 0.8916
+        },
+        {
+          "fpr": 0.3276,
+          "tpr": 0.8969
+        },
+        {
+          "fpr": 0.3436,
+          "tpr": 0.9026
+        },
+        {
+          "fpr": 0.3682,
+          "tpr": 0.9079
+        },
+        {
+          "fpr": 0.3819,
+          "tpr": 0.9128
+        },
+        {
+          "fpr": 0.401,
+          "tpr": 0.9166
+        },
+        {
+          "fpr": 0.4209,
+          "tpr": 0.9216
+        },
+        {
+          "fpr": 0.4428,
+          "tpr": 0.9261
+        },
+        {
+          "fpr": 0.467,
+          "tpr": 0.9318
+        },
+        {
+          "fpr": 0.4834,
+          "tpr": 0.936
+        },
+        {
+          "fpr": 0.5002,
+          "tpr": 0.942
+        },
+        {
+          "fpr": 0.5299,
+          "tpr": 0.9458
+        },
+        {
+          "fpr": 0.5553,
+          "tpr": 0.9504
+        },
+        {
+          "fpr": 0.5693,
+          "tpr": 0.9553
+        },
+        {
+          "fpr": 0.5947,
+          "tpr": 0.961
+        },
+        {
+          "fpr": 0.6169,
+          "tpr": 0.9659
+        },
+        {
+          "fpr": 0.6412,
+          "tpr": 0.9704
+        },
+        {
+          "fpr": 0.6724,
+          "tpr": 0.975
+        },
+        {
+          "fpr": 0.7064,
+          "tpr": 0.9799
+        },
+        {
+          "fpr": 0.7747,
+          "tpr": 0.9841
+        },
+        {
+          "fpr": 0.8024,
+          "tpr": 0.989
+        },
+        {
+          "fpr": 0.8614,
+          "tpr": 0.9928
+        },
+        {
+          "fpr": 0.9235,
+          "tpr": 0.9966
+        },
+        {
+          "fpr": 0.9543,
+          "tpr": 0.9996
+        },
+        {
+          "fpr": 1.0,
+          "tpr": 1.0
+        }
+      ],
+      "isProduction": true
+    },
+    {
+      "modelName": "Random Forest",
+      "accuracy": 0.8485,
+      "precision": 0.9422,
+      "recall": 0.7473,
+      "f1Score": 0.8335,
+      "rocAuc": 0.8901,
+      "falsePositiveRate": 0.0472,
+      "falseNegativeRate": 0.2527,
+      "trainingDurationSeconds": 1.24,
+      "predictionLatencyMsPerUrl": 0.0449,
+      "confusionMatrix": {
+        "truePositive": 1972,
+        "falsePositive": 121,
+        "trueNegative": 2440,
+        "falseNegative": 667
+      },
+      "rocCurve": [
+        {
+          "fpr": 0.0,
+          "tpr": 0.0
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.0322
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.0826
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.1898
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.2524
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.3077
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.349
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.3918
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.4559
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.4975
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.5563
+        },
+        {
+          "fpr": 0.0023,
+          "tpr": 0.6025
+        },
+        {
+          "fpr": 0.0055,
+          "tpr": 0.6302
+        },
+        {
+          "fpr": 0.0086,
+          "tpr": 0.6609
+        },
+        {
+          "fpr": 0.0144,
+          "tpr": 0.6817
+        },
+        {
+          "fpr": 0.0187,
+          "tpr": 0.7041
+        },
+        {
+          "fpr": 0.0242,
+          "tpr": 0.7188
+        },
+        {
+          "fpr": 0.0308,
+          "tpr": 0.7302
+        },
+        {
+          "fpr": 0.041,
+          "tpr": 0.7423
+        },
+        {
+          "fpr": 0.0515,
+          "tpr": 0.7514
+        },
+        {
+          "fpr": 0.0633,
+          "tpr": 0.7605
+        },
+        {
+          "fpr": 0.0816,
+          "tpr": 0.7704
+        },
+        {
+          "fpr": 0.0925,
+          "tpr": 0.7783
+        },
+        {
+          "fpr": 0.1082,
+          "tpr": 0.7859
+        },
+        {
+          "fpr": 0.1238,
+          "tpr": 0.7935
+        },
+        {
+          "fpr": 0.1433,
+          "tpr": 0.8014
+        },
+        {
+          "fpr": 0.1562,
+          "tpr": 0.8079
+        },
+        {
+          "fpr": 0.1784,
+          "tpr": 0.8132
+        },
+        {
+          "fpr": 0.1929,
+          "tpr": 0.8174
+        },
+        {
+          "fpr": 0.2187,
+          "tpr": 0.8253
+        },
+        {
+          "fpr": 0.2409,
+          "tpr": 0.8306
+        },
+        {
+          "fpr": 0.2686,
+          "tpr": 0.8371
+        },
+        {
+          "fpr": 0.2929,
+          "tpr": 0.8443
+        },
+        {
+          "fpr": 0.3159,
+          "tpr": 0.8503
+        },
+        {
+          "fpr": 0.3456,
+          "tpr": 0.8564
+        },
+        {
+          "fpr": 0.3752,
+          "tpr": 0.8651
+        },
+        {
+          "fpr": 0.4006,
+          "tpr": 0.8681
+        },
+        {
+          "fpr": 0.4334,
+          "tpr": 0.8731
+        },
+        {
+          "fpr": 0.4514,
+          "tpr": 0.8799
+        },
+        {
+          "fpr": 0.469,
+          "tpr": 0.8867
+        },
+        {
+          "fpr": 0.4873,
+          "tpr": 0.8935
+        },
+        {
+          "fpr": 0.5018,
+          "tpr": 0.8992
+        },
+        {
+          "fpr": 0.5267,
+          "tpr": 0.9041
+        },
+        {
+          "fpr": 0.5533,
+          "tpr": 0.9098
+        },
+        {
+          "fpr": 0.5756,
+          "tpr": 0.9166
+        },
+        {
+          "fpr": 0.5943,
+          "tpr": 0.9231
+        },
+        {
+          "fpr": 0.6185,
+          "tpr": 0.9288
+        },
+        {
+          "fpr": 0.6287,
+          "tpr": 0.9329
+        },
+        {
+          "fpr": 0.649,
+          "tpr": 0.9397
+        },
+        {
+          "fpr": 0.6763,
+          "tpr": 0.9439
+        },
+        {
+          "fpr": 0.7025,
+          "tpr": 0.9485
+        },
+        {
+          "fpr": 0.7208,
+          "tpr": 0.9541
+        },
+        {
+          "fpr": 0.7419,
+          "tpr": 0.9613
+        },
+        {
+          "fpr": 0.7661,
+          "tpr": 0.9667
+        },
+        {
+          "fpr": 0.7981,
+          "tpr": 0.9712
+        },
+        {
+          "fpr": 0.8149,
+          "tpr": 0.9769
+        },
+        {
+          "fpr": 0.8411,
+          "tpr": 0.9811
+        },
+        {
+          "fpr": 0.859,
+          "tpr": 0.9867
+        },
+        {
+          "fpr": 0.8813,
+          "tpr": 0.9917
+        },
+        {
+          "fpr": 0.9196,
+          "tpr": 0.9951
+        },
+        {
+          "fpr": 0.9598,
+          "tpr": 0.9989
+        },
+        {
+          "fpr": 1.0,
+          "tpr": 1.0
+        }
+      ],
+      "isProduction": false
+    }
+  ],
+  "models": [
+    {
+      "modelName": "Logistic Regression",
+      "accuracy": 0.842,
+      "precision": 0.911,
+      "recall": 0.7585,
+      "f1Score": 0.8278,
+      "rocAuc": 0.9051,
+      "falsePositiveRate": 0.0743,
+      "falseNegativeRate": 0.2415,
+      "trainingDurationSeconds": 1.062,
+      "predictionLatencyMsPerUrl": 0.0339,
+      "confusionMatrix": {
+        "truePositive": 1586,
+        "falsePositive": 155,
+        "trueNegative": 1930,
+        "falseNegative": 505
+      },
+      "rocCurve": [
+        {
+          "fpr": 0.0,
+          "tpr": 0.0
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.1234
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.187
+        },
+        {
+          "fpr": 0.0005,
+          "tpr": 0.2721
+        },
+        {
+          "fpr": 0.001,
+          "tpr": 0.4663
+        },
+        {
+          "fpr": 0.0034,
+          "tpr": 0.5854
+        },
+        {
+          "fpr": 0.0062,
+          "tpr": 0.6155
+        },
+        {
+          "fpr": 0.0115,
+          "tpr": 0.6375
+        },
+        {
+          "fpr": 0.0149,
+          "tpr": 0.6729
+        },
+        {
+          "fpr": 0.0192,
+          "tpr": 0.6877
+        },
+        {
+          "fpr": 0.0273,
+          "tpr": 0.7025
+        },
+        {
+          "fpr": 0.0307,
+          "tpr": 0.715
+        },
+        {
+          "fpr": 0.036,
+          "tpr": 0.7217
+        },
+        {
+          "fpr": 0.0427,
+          "tpr": 0.7331
+        },
+        {
+          "fpr": 0.0513,
+          "tpr": 0.7408
+        },
+        {
+          "fpr": 0.0576,
+          "tpr": 0.7484
+        },
+        {
+          "fpr": 0.0705,
+          "tpr": 0.7551
+        },
+        {
+          "fpr": 0.0763,
+          "tpr": 0.7614
+        },
+        {
+          "fpr": 0.0873,
+          "tpr": 0.7671
+        },
+        {
+          "fpr": 0.0959,
+          "tpr": 0.7724
+        },
+        {
+          "fpr": 0.1036,
+          "tpr": 0.781
+        },
+        {
+          "fpr": 0.1132,
+          "tpr": 0.7886
+        },
+        {
+          "fpr": 0.1376,
+          "tpr": 0.7953
+        },
+        {
+          "fpr": 0.1448,
+          "tpr": 0.8015
+        },
+        {
+          "fpr": 0.1573,
+          "tpr": 0.8077
+        },
+        {
+          "fpr": 0.1799,
+          "tpr": 0.8121
+        },
+        {
+          "fpr": 0.1952,
+          "tpr": 0.8187
+        },
+        {
+          "fpr": 0.2101,
+          "tpr": 0.8254
+        },
+        {
+          "fpr": 0.2197,
+          "tpr": 0.8331
+        },
+        {
+          "fpr": 0.235,
+          "tpr": 0.8384
+        },
+        {
+          "fpr": 0.2494,
+          "tpr": 0.8465
+        },
+        {
+          "fpr": 0.2624,
+          "tpr": 0.8513
+        },
+        {
+          "fpr": 0.2715,
+          "tpr": 0.8565
+        },
+        {
+          "fpr": 0.2782,
+          "tpr": 0.8618
+        },
+        {
+          "fpr": 0.2974,
+          "tpr": 0.8666
+        },
+        {
+          "fpr": 0.3065,
+          "tpr": 0.8704
+        },
+        {
+          "fpr": 0.3228,
+          "tpr": 0.8742
+        },
+        {
+          "fpr": 0.3357,
+          "tpr": 0.878
+        },
+        {
+          "fpr": 0.3578,
+          "tpr": 0.8857
+        },
+        {
+          "fpr": 0.3741,
+          "tpr": 0.8914
+        },
+        {
+          "fpr": 0.3861,
+          "tpr": 0.8977
+        },
+        {
+          "fpr": 0.4062,
+          "tpr": 0.902
+        },
+        {
+          "fpr": 0.4177,
+          "tpr": 0.9077
+        },
+        {
+          "fpr": 0.4345,
+          "tpr": 0.9139
+        },
+        {
+          "fpr": 0.4676,
+          "tpr": 0.9177
+        },
+        {
+          "fpr": 0.4753,
+          "tpr": 0.923
+        },
+        {
+          "fpr": 0.4906,
+          "tpr": 0.9297
+        },
+        {
+          "fpr": 0.5098,
+          "tpr": 0.935
+        },
+        {
+          "fpr": 0.5295,
+          "tpr": 0.9393
+        },
+        {
+          "fpr": 0.5544,
+          "tpr": 0.9455
+        },
+        {
+          "fpr": 0.5918,
+          "tpr": 0.9512
+        },
+        {
+          "fpr": 0.6072,
+          "tpr": 0.9565
+        },
+        {
+          "fpr": 0.6317,
+          "tpr": 0.9613
+        },
+        {
+          "fpr": 0.6513,
+          "tpr": 0.9675
+        },
+        {
+          "fpr": 0.6791,
+          "tpr": 0.9727
+        },
+        {
+          "fpr": 0.7012,
+          "tpr": 0.9775
+        },
+        {
+          "fpr": 0.7444,
+          "tpr": 0.9813
+        },
+        {
+          "fpr": 0.7851,
+          "tpr": 0.9866
+        },
+        {
+          "fpr": 0.8412,
+          "tpr": 0.9909
+        },
+        {
+          "fpr": 0.859,
+          "tpr": 0.9952
+        },
+        {
+          "fpr": 0.9218,
+          "tpr": 0.9995
+        },
+        {
+          "fpr": 1.0,
+          "tpr": 1.0
+        }
+      ],
+      "isProduction": true
+    },
+    {
+      "modelName": "Random Forest",
+      "accuracy": 0.8386,
+      "precision": 0.9431,
+      "recall": 0.7212,
+      "f1Score": 0.8173,
+      "rocAuc": 0.8986,
+      "falsePositiveRate": 0.0436,
+      "falseNegativeRate": 0.2788,
+      "trainingDurationSeconds": 1.24,
+      "predictionLatencyMsPerUrl": 0.0425,
+      "confusionMatrix": {
+        "truePositive": 1508,
+        "falsePositive": 91,
+        "trueNegative": 1994,
+        "falseNegative": 583
+      },
+      "rocCurve": [
+        {
+          "fpr": 0.0,
+          "tpr": 0.0
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.0507
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.0918
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.1435
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.1798
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.2645
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.3118
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.373
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.4849
+        },
+        {
+          "fpr": 0.0014,
+          "tpr": 0.5294
+        },
+        {
+          "fpr": 0.0043,
+          "tpr": 0.5796
+        },
+        {
+          "fpr": 0.0072,
+          "tpr": 0.6136
+        },
+        {
+          "fpr": 0.0139,
+          "tpr": 0.6279
+        },
+        {
+          "fpr": 0.0197,
+          "tpr": 0.6557
+        },
+        {
+          "fpr": 0.0259,
+          "tpr": 0.6791
+        },
+        {
+          "fpr": 0.0312,
+          "tpr": 0.7011
+        },
+        {
+          "fpr": 0.0374,
+          "tpr": 0.7111
+        },
+        {
+          "fpr": 0.046,
+          "tpr": 0.7231
+        },
+        {
+          "fpr": 0.0523,
+          "tpr": 0.736
+        },
+        {
+          "fpr": 0.0595,
+          "tpr": 0.7437
+        },
+        {
+          "fpr": 0.0681,
+          "tpr": 0.7499
+        },
+        {
+          "fpr": 0.0772,
+          "tpr": 0.7628
+        },
+        {
+          "fpr": 0.0873,
+          "tpr": 0.7704
+        },
+        {
+          "fpr": 0.0974,
+          "tpr": 0.7762
+        },
+        {
+          "fpr": 0.1161,
+          "tpr": 0.7838
+        },
+        {
+          "fpr": 0.1271,
+          "tpr": 0.791
+        },
+        {
+          "fpr": 0.1444,
+          "tpr": 0.7991
+        },
+        {
+          "fpr": 0.1568,
+          "tpr": 0.8092
+        },
+        {
+          "fpr": 0.1775,
+          "tpr": 0.8164
+        },
+        {
+          "fpr": 0.1966,
+          "tpr": 0.8254
+        },
+        {
+          "fpr": 0.2288,
+          "tpr": 0.836
+        },
+        {
+          "fpr": 0.2446,
+          "tpr": 0.8427
+        },
+        {
+          "fpr": 0.2604,
+          "tpr": 0.8479
+        },
+        {
+          "fpr": 0.2806,
+          "tpr": 0.8537
+        },
+        {
+          "fpr": 0.3017,
+          "tpr": 0.8584
+        },
+        {
+          "fpr": 0.3247,
+          "tpr": 0.8632
+        },
+        {
+          "fpr": 0.3458,
+          "tpr": 0.868
+        },
+        {
+          "fpr": 0.3645,
+          "tpr": 0.8752
+        },
+        {
+          "fpr": 0.3842,
+          "tpr": 0.8804
+        },
+        {
+          "fpr": 0.4038,
+          "tpr": 0.8876
+        },
+        {
+          "fpr": 0.423,
+          "tpr": 0.8943
+        },
+        {
+          "fpr": 0.4456,
+          "tpr": 0.8996
+        },
+        {
+          "fpr": 0.4614,
+          "tpr": 0.9053
+        },
+        {
+          "fpr": 0.4825,
+          "tpr": 0.9115
+        },
+        {
+          "fpr": 0.5007,
+          "tpr": 0.9177
+        },
+        {
+          "fpr": 0.5151,
+          "tpr": 0.923
+        },
+        {
+          "fpr": 0.542,
+          "tpr": 0.9278
+        },
+        {
+          "fpr": 0.5535,
+          "tpr": 0.9326
+        },
+        {
+          "fpr": 0.5717,
+          "tpr": 0.9378
+        },
+        {
+          "fpr": 0.589,
+          "tpr": 0.9436
+        },
+        {
+          "fpr": 0.6197,
+          "tpr": 0.9498
+        },
+        {
+          "fpr": 0.647,
+          "tpr": 0.9555
+        },
+        {
+          "fpr": 0.6763,
+          "tpr": 0.9608
+        },
+        {
+          "fpr": 0.695,
+          "tpr": 0.9665
+        },
+        {
+          "fpr": 0.7194,
+          "tpr": 0.9718
+        },
+        {
+          "fpr": 0.7386,
+          "tpr": 0.9766
+        },
+        {
+          "fpr": 0.7679,
+          "tpr": 0.9804
+        },
+        {
+          "fpr": 0.7894,
+          "tpr": 0.9842
+        },
+        {
+          "fpr": 0.8307,
+          "tpr": 0.9885
+        },
+        {
+          "fpr": 0.8614,
+          "tpr": 0.9928
+        },
+        {
+          "fpr": 0.9122,
+          "tpr": 0.9957
+        },
+        {
+          "fpr": 0.9703,
+          "tpr": 0.9981
+        },
+        {
+          "fpr": 1.0,
+          "tpr": 1.0
+        }
+      ],
+      "isProduction": false
+    }
+  ],
+  "confusionMatrix": {
+    "truePositive": 1586,
+    "falsePositive": 155,
+    "trueNegative": 1930,
+    "falseNegative": 505
+  },
+  "featureImportance": [
+    {
+      "feature": "char_ngrams_tfidf",
+      "label": "URL Character N-Gram Patterns",
+      "importance": 0.611
+    },
+    {
+      "feature": "digit_ratio",
+      "label": "Digit Density Ratio",
+      "importance": 0.1198
+    },
+    {
+      "feature": "subdomain_count",
+      "label": "Subdomain Count",
+      "importance": 0.0878
+    },
+    {
+      "feature": "domain_entropy",
+      "label": "Domain Entropy",
+      "importance": 0.0443
+    },
+    {
+      "feature": "domain_length",
+      "label": "Domain Length",
+      "importance": 0.0356
+    },
+    {
+      "feature": "hyphen_count",
+      "label": "Hyphen Count",
+      "importance": 0.0344
+    },
+    {
+      "feature": "suspicious_tld",
+      "label": "High-Risk TLD Signal",
+      "importance": 0.0325
+    },
+    {
+      "feature": "suspicious_keyword_count",
+      "label": "Suspicious Keywords",
+      "importance": 0.0147
+    },
+    {
+      "feature": "query_param_count",
+      "label": "Query Parameter Count",
+      "importance": 0.01
+    },
+    {
+      "feature": "underscore_count",
+      "label": "Underscore Count",
+      "importance": 0.0044
+    },
+    {
+      "feature": "at_symbol_present",
+      "label": "@ Symbol Obfuscation",
+      "importance": 0.0016
+    },
+    {
+      "feature": "is_shortener",
+      "label": "URL Shortener Host",
+      "importance": 0.001
+    },
+    {
+      "feature": "brand_in_subdomain",
+      "label": "Brand Token in Subdomain",
+      "importance": 0.001
+    },
+    {
+      "feature": "has_ip_address",
+      "label": "IP Address Hostname",
+      "importance": 0.0009
+    }
+  ],
+  "supportsFeatureImportance": true,
+  "featureImportanceNote": "Random Forest global Gini importance across the training corpus; represents global model behavior, not a causal proof for a single URL."
+}

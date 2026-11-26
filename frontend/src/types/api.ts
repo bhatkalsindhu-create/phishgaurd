@@ -1,33 +1,46 @@
 export type ServiceConnectionState = 'online' | 'offline' | 'degraded' | 'checking';
+export type UserRole = 'user' | 'admin';
+export type PredictionLabel = 'Phishing' | 'Legitimate';
+export type RiskLevel = 'Low' | 'Moderate' | 'High' | 'Critical';
+export type ScanType = 'url' | 'bulk' | 'email' | 'qr';
+export type BlockchainStatusType = 'confirmed' | 'pending' | 'failed' | 'mismatch' | 'unavailable' | 'not_recorded';
 
-export type PredictionLabel = 'Phishing' | 'Legitimate' | 'Suspicious';
+export interface AuthUser {
+  id: string;
+  fullName: string;
+  email: string;
+  role: UserRole;
+  isActive: boolean;
+  createdAt: string;
+}
 
-export type BlockchainTxStatus = 'verified' | 'pending' | 'not_recorded' | 'failed';
+export interface AuthResponse {
+  user: AuthUser;
+  accessToken: string;
+  csrfToken: string;
+}
 
 export interface SubsystemHealth {
   status: ServiceConnectionState;
   message: string;
   version?: string;
-  latencyMs?: number;
-  detail?: string;
+  activeModel?: string;
+  trainedAt?: string;
+  networkName?: string;
+  chainId?: number;
+  contractAddress?: string;
+  latestBlock?: number;
 }
 
 export interface SystemHealthResponse {
   backend: SubsystemHealth;
-  mlModel: SubsystemHealth & {
-    activeModel?: string;
-    trainedAt?: string;
-  };
-  blockchain: SubsystemHealth & {
-    networkName?: string;
-    chainId?: number;
-    contractAddress?: string;
-    latestBlock?: number;
-  };
+  database: SubsystemHealth;
+  mlModel: SubsystemHealth;
+  blockchain: SubsystemHealth;
   checkedAt: string;
 }
 
-export interface UrlFeatureItem {
+export interface ObservedCharacteristic {
   key: string;
   label: string;
   value: string | number | boolean;
@@ -37,37 +50,25 @@ export interface UrlFeatureItem {
 
 export interface ScanResult {
   scanId: string;
-  url: string;
-  normalizedUrl: string;
+  scanType: ScanType;
   hostname: string;
   redactedUrl: string;
-  urlSha256: string;
+  urlHash: string;
   prediction: PredictionLabel;
-  phishingProbability: number; // 0 to 1
-  riskScore: number; // 0 to 100
-  confidence: number; // 0 to 1
+  phishingProbability: number;
+  riskScore: number;
+  riskLevel: RiskLevel;
+  confidence: number;
   modelName: string;
   modelVersion: string;
-  analyzedAt: string;
-  features: UrlFeatureItem[];
+  createdAt: string;
+  observedCharacteristics: ObservedCharacteristic[];
   recommendations: string[];
-  blockchainStatus: BlockchainTxStatus;
-  blockchainTxHash?: string | null;
+  blockchainStatus: BlockchainStatusType;
+  transactionHash?: string | null;
   blockNumber?: number | null;
-}
-
-export interface ScanAnalyzeRequest {
-  url: string;
-}
-
-export interface ScanHistoryParams {
-  page: number;
-  pageSize: number;
-  search?: string;
-  prediction?: PredictionLabel | 'all';
-  blockchainStatus?: BlockchainTxStatus | 'all';
-  sortBy?: 'analyzedAt' | 'riskScore';
-  sortOrder?: 'asc' | 'desc';
+  recordHash?: string | null;
+  scanIdHash?: string | null;
 }
 
 export interface ScanHistoryResponse {
@@ -78,130 +79,211 @@ export interface ScanHistoryResponse {
   totalPages: number;
 }
 
-export interface ThreatDistributionSlice {
-  name: string;
-  value: number;
-  color: string;
+export interface BulkScanResponse {
+  processedCount: number;
+  errorCount: number;
+  results: ScanResult[];
+  errors: Array<{ input: string; error: string }>;
 }
 
-export interface ActivitySeriesPoint {
-  date: string;
-  total: number;
-  phishing: number;
-  legitimate: number;
+export interface EmailRuleIndicator {
+  category: string;
+  severity: 'high' | 'medium' | 'low';
+  detail: string;
 }
 
-export interface BlockchainRecord {
-  recordId: string;
-  scanId: string;
-  txHash: string;
-  blockNumber: number;
-  timestamp: string;
-  urlHash: string;
-  hostname: string;
-  prediction: PredictionLabel;
-  riskScore: number;
-  modelVersion: string;
-  contractAddress: string;
-  gasUsed?: number;
-  verified: boolean;
+export interface EmailAnalyzeResponse {
+  overallAssessment: string;
+  extractedUrlCount: number;
+  phishingUrlCount: number;
+  urlAnalyses: Array<{
+    redactedUrl: string;
+    hostname: string;
+    prediction: string;
+    riskScore: number;
+    riskLevel: string;
+    phishingProbability: number;
+    valid: boolean;
+    error?: string;
+  }>;
+  ruleIndicators: EmailRuleIndicator[];
+  recommendations: string[];
+  privacyNotice: string;
 }
 
-export interface DashboardSummaryResponse {
-  totalScans: number | null;
-  phishingDetected: number | null;
-  legitimatePredictions: number | null;
-  blockchainRecordsVerified: number | null;
-  modelAccuracy: number | null;
-  threatDistribution: ThreatDistributionSlice[];
-  scanningActivity: ActivitySeriesPoint[];
+export interface DashboardStatsResponse {
+  totalUrlsScanned: number;
+  phishingPredictions: number;
+  legitimatePredictions: number;
+  highRiskUrlsDetected: number;
+  verifiedBlockchainRecords: number;
+  pendingBlockchainRecords: number;
+  communityReports: number;
+  modelEvaluationAccuracy: number | null;
+  activeModelName: string | null;
+  modelVersion: string | null;
   recentScans: ScanResult[];
-  recentTransactions: BlockchainRecord[];
 }
 
-export interface BlockchainNetworkStatus {
+export interface DashboardActivityResponse {
+  dailyActivity: Array<{ date: string; total: number; phishing: number; legitimate: number }>;
+  weeklyTrends: Array<{ week: string; total: number; phishing: number; legitimate: number }>;
+  blockchainActivity: Array<{ date: string; confirmed: number }>;
+}
+
+export interface ThreatDistributionResponse {
+  classificationDistribution: Array<{ name: string; value: number; color: string }>;
+  riskLevelDistribution: Array<{ level: string; count: number }>;
+}
+
+export interface BlockchainStatusResponse {
   connected: boolean;
-  networkName: string | null;
+  networkName: string;
   chainId: number | null;
   contractAddress: string | null;
   totalRecordedScans: number | null;
   latestBlock: number | null;
+  isLocalDevNetwork: boolean;
+  message?: string;
 }
 
-export interface BlockchainRecordsResponse {
-  items: BlockchainRecord[];
-  total: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
+export interface BlockchainStatsResponse extends BlockchainStatusResponse {
+  confirmedTransactionCount: number;
+  averageConfirmationSeconds: number | null;
 }
 
-export interface BlockchainAnchorRequest {
+export interface BlockchainRecordItem {
+  id: string;
   scanId: string;
+  scanIdHash: string;
+  urlHash: string;
+  recordHash: string;
+  transactionHash: string | null;
+  blockNumber: number | null;
+  chainId: number | null;
+  contractAddress: string;
+  status: BlockchainStatusType;
+  gasUsed: number | null;
+  confirmationDuration: number | null;
+  recordedAt: string;
+  prediction?: string | null;
+  riskScore?: number | null;
+  hostname?: string | null;
+  modelVersion?: string | null;
 }
 
-export interface BlockchainVerifyRequest {
-  txHash?: string;
-  urlHash?: string;
-  url?: string;
-}
-
-export interface BlockchainVerificationResult {
+export interface IntegrityVerificationResponse {
   verified: boolean;
-  existsOnChain: boolean;
-  txHash?: string;
-  blockNumber?: number;
-  timestamp?: string;
-  storedUrlHash?: string;
-  prediction?: PredictionLabel;
-  riskScore?: number;
+  status: BlockchainStatusType;
+  scanIdHash: string;
+  recomputedHash: string;
+  storedBlockchainHash: string | null;
   message: string;
+  scan?: {
+    scanId: string;
+    hostname: string;
+    redactedUrl: string;
+    urlHash: string;
+    prediction: PredictionLabel;
+    riskScore: number;
+    modelVersion: string;
+    createdAt: string;
+    transactionHash: string | null;
+    blockNumber: number | null;
+  };
+  originalRecordHash?: string;
+  note?: string;
 }
 
-export interface ModelComparisonMetric {
+export interface ModelMetricDetail {
   modelName: string;
   accuracy: number;
   precision: number;
   recall: number;
   f1Score: number;
-  rocAuc?: number;
+  rocAuc: number;
+  falsePositiveRate: number;
+  falseNegativeRate: number;
+  trainingDurationSeconds: number;
+  predictionLatencyMsPerUrl: number;
+  confusionMatrix: {
+    truePositive: number;
+    falsePositive: number;
+    trueNegative: number;
+    falseNegative: number;
+  };
+  rocCurve: Array<{ fpr: number; tpr: number }>;
   isProduction: boolean;
 }
 
-export interface ConfusionMatrixData {
-  truePositive: number;
-  falsePositive: number;
-  trueNegative: number;
-  falseNegative: number;
-}
-
-export interface FeatureImportanceItem {
-  feature: string;
-  label: string;
-  importance: number;
-}
-
-export interface MlAnalyticsResponse {
+export interface MlMetricsResponse {
   dataset: {
     name: string;
-    source: string;
+    sourceUrl: string;
+    citation: string;
+    license: string;
+    splitStrategy: string;
     totalSamples: number;
     trainingSamples: number;
+    validationSamples: number;
     testingSamples: number;
+    legitimateSamples: number;
+    phishingSamples: number;
     featureCount: number;
     phishingRatio: number;
-  } | null;
+  };
   activeModel: {
     name: string;
     version: string;
     trainedAt: string;
+    selectionCriterion: string;
+    classificationThreshold: number;
     accuracy: number;
     precision: number;
     recall: number;
     f1Score: number;
-  } | null;
-  models: ModelComparisonMetric[];
-  confusionMatrix: ConfusionMatrixData | null;
-  featureImportance: FeatureImportanceItem[];
+    rocAuc: number;
+    trainingDurationSeconds: number;
+    predictionLatencyMsPerUrl: number;
+  };
+  models: ModelMetricDetail[];
+  confusionMatrix: {
+    truePositive: number;
+    falsePositive: number;
+    trueNegative: number;
+    falseNegative: number;
+  };
+  featureImportance: Array<{ feature: string; label: string; importance: number }>;
   supportsFeatureImportance: boolean;
+  featureImportanceNote: string;
+}
+
+export interface ThreatReportItem {
+  id: string;
+  redactedDomain: string;
+  category: string;
+  description: string;
+  status: 'pending' | 'reviewed' | 'rejected';
+  moderationNotes: string | null;
+  scanId: string | null;
+  createdAt: string;
+  moderatedAt: string | null;
+}
+
+export interface NotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  type: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface UserPreferences {
+  theme: 'dark' | 'light';
+  notifyScanComplete: boolean;
+  notifyHighRisk: boolean;
+  notifyBlockchain: boolean;
+  notifyReports: boolean;
+  defaultBlockchainRecord: boolean;
 }

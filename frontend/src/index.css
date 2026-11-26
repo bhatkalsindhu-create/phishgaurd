@@ -14,46 +14,46 @@
 
   --bg-main: #f4f7fb;
   --bg-secondary: #e8eef7;
-  --bg-card: rgba(255, 255, 255, 0.88);
+  --bg-card: rgba(255, 255, 255, 0.9);
   --bg-elevated: #ffffff;
   --text-primary: #0f172a;
   --text-secondary: #334155;
   --text-muted: #64748b;
   --accent-primary: #0369a1;
   --accent-secondary: #7c3aed;
-  --border-subtle: rgba(15, 23, 42, 0.1);
-  --border-strong: rgba(3, 105, 161, 0.32);
-  --glow-primary: rgba(3, 105, 161, 0.2);
-  --glow-secondary: rgba(124, 58, 237, 0.18);
+  --border-subtle: rgba(15, 23, 42, 0.12);
+  --border-strong: rgba(3, 105, 161, 0.35);
+  --glow-primary: rgba(3, 105, 161, 0.18);
+  --glow-secondary: rgba(124, 58, 237, 0.16);
   --grid-line: rgba(15, 23, 42, 0.045);
   --shadow-card: 0 10px 30px -12px rgba(15, 23, 42, 0.08);
 }
 
 html.dark {
-  --bg-main-rgb: 7 11 20;
-  --bg-secondary-rgb: 15 23 42;
+  --bg-main-rgb: 6 9 20;
+  --bg-secondary-rgb: 11 17 32;
   --bg-elevated-rgb: 17 24 39;
   --text-primary-rgb: 248 250 252;
   --text-secondary-rgb: 203 213 225;
   --text-muted-rgb: 148 163 184;
-  --accent-primary-rgb: 0 229 255;
+  --accent-primary-rgb: 0 217 255;
   --accent-secondary-rgb: 139 92 246;
 
-  --bg-main: #070b14;
-  --bg-secondary: #0f172a;
-  --bg-card: rgba(17, 24, 39, 0.78);
+  --bg-main: #060914;
+  --bg-secondary: #0b1120;
+  --bg-card: rgba(17, 24, 39, 0.8);
   --bg-elevated: #111827;
   --text-primary: #f8fafc;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
-  --accent-primary: #00e5ff;
+  --accent-primary: #00d9ff;
   --accent-secondary: #8b5cf6;
-  --border-subtle: rgba(148, 163, 184, 0.14);
-  --border-strong: rgba(0, 229, 255, 0.35);
-  --glow-primary: rgba(0, 229, 255, 0.25);
-  --glow-secondary: rgba(139, 92, 246, 0.25);
-  --grid-line: rgba(0, 229, 255, 0.05);
-  --shadow-card: 0 14px 36px -14px rgba(0, 0, 0, 0.6);
+  --border-subtle: #1e293b;
+  --border-strong: rgba(0, 217, 255, 0.35);
+  --glow-primary: rgba(0, 217, 255, 0.22);
+  --glow-secondary: rgba(139, 92, 246, 0.22);
+  --grid-line: rgba(0, 217, 255, 0.045);
+  --shadow-card: 0 14px 36px -14px rgba(0, 0, 0, 0.65);
 }
 
 @layer base {
@@ -66,7 +66,7 @@ html.dark {
   body {
     background-color: var(--bg-main);
     color: var(--text-primary);
-    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif;
     min-height: 100vh;
     overflow-x: hidden;
   }
@@ -96,7 +96,6 @@ html.dark {
   box-shadow: 0 0 28px -8px var(--glow-primary), var(--shadow-card);
 }
 
-/* Custom sleek scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -122,5 +121,17 @@ html.dark {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
   }
 }

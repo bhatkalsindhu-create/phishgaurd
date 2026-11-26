@@ -30,12 +30,17 @@ blockchain/.env
 
 # Local databases, raw datasets & runtime artifacts
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
+*.tsbuildinfo
 *.log
 .DS_Store
 ml/data/*.csv
 ml/data/*.zip
+ml/datasets/*.csv
+ml/datasets/*.zip
 blockchain/deployments/
 
 # IDE / Editor

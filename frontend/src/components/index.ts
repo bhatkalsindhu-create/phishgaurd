@@ -1,5 +1,6 @@
 export { BrandLogo, BrandLogo as PhishGuardLogo } from './brand/BrandLogo';
-export * from './layout/AppLayout';
+export { AppLayout } from '../layouts/AppLayout';
+export * from './auth/RouteGuards';
 export * from './ui/EmptyState';
 export * from './ui/ErrorBoundary';
 export * from './ui/GlassCard';

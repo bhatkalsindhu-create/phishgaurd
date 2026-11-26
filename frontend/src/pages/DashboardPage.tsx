@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
   Blocks,
   BrainCircuit,
-  CheckCircle2,
+  Clock,
   ExternalLink,
+  Flag,
   RefreshCw,
   ScanSearch,
   Server,
@@ -13,6 +14,10 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
   Cell,
   Line,
@@ -35,120 +40,53 @@ import {
   Skeleton,
 } from '@/components';
 import { useSystemStatus } from '@/context/SystemStatusContext';
-import { useToast } from '@/context/ToastContext';
-import { ApiError, createEmptyDashboardSummary, dashboardService } from '@/services';
-import type { DashboardSummaryResponse } from '@/types/api';
-import { formatNumber, formatPercent, formatTimestamp, truncateMiddle } from '@/utils/formatters';
+import { dashboardApi, mlApi } from '@/services/phishguardApi';
+import { formatNumber, formatPercent, formatTimestamp } from '@/utils/formatters';
 
 export function DashboardPage() {
-  const { health, isApiConfigured, refreshHealth } = useSystemStatus();
-  const { showToast } = useToast();
-  const [summary, setSummary] = useState<DashboardSummaryResponse>(() =>
-    createEmptyDashboardSummary(),
-  );
-  const [loading, setLoading] = useState<boolean>(false);
-  const [offlineError, setOfflineError] = useState<string | null>(null);
+  const { health, refreshHealth } = useSystemStatus();
 
-  const loadDashboard = useCallback(async () => {
-    if (!isApiConfigured) {
-      setSummary(createEmptyDashboardSummary());
-      setOfflineError(
-        'Backend endpoint is not configured. Live statistics, charts, and blockchain transactions will populate automatically once FastAPI is connected.',
-      );
-      return;
-    }
+  const statsQuery = useQuery({ queryKey: ['dashboard-stats'], queryFn: dashboardApi.stats });
+  const activityQuery = useQuery({ queryKey: ['dashboard-activity'], queryFn: dashboardApi.activity });
+  const distQuery = useQuery({
+    queryKey: ['dashboard-dist'],
+    queryFn: dashboardApi.threatDistribution,
+  });
+  const mlQuery = useQuery({ queryKey: ['ml-metrics-overview'], queryFn: mlApi.metrics, retry: false });
 
-    setLoading(true);
-    setOfflineError(null);
-    try {
-      const data = await dashboardService.getSummary();
-      setSummary(data);
-    } catch (err) {
-      setSummary(createEmptyDashboardSummary());
-      setOfflineError(
-        err instanceof ApiError
-          ? err.message
-          : 'Unable to fetch dashboard summary from backend.',
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [isApiConfigured]);
+  const stats = statsQuery.data;
+  const activity = activityQuery.data;
+  const dist = distQuery.data;
 
-  useEffect(() => {
-    void loadDashboard();
-  }, [loadDashboard]);
+  const isLoading = statsQuery.isLoading;
+  const hasError = statsQuery.isError;
 
-  const handleRefresh = async () => {
-    const status = await refreshHealth();
-    await loadDashboard();
-    if (status.backend.status === 'online') {
-      showToast({
-        variant: 'success',
-        title: 'Dashboard refreshed',
-        description: 'Latest telemetry loaded from FastAPI backend.',
-      });
-    } else {
-      showToast({
-        variant: 'info',
-        title: 'Backend unavailable',
-        description: status.backend.message,
-      });
-    }
+  const refetchAll = async () => {
+    await refreshHealth();
+    await Promise.all([statsQuery.refetch(), activityQuery.refetch(), distQuery.refetch()]);
   };
 
-  const isBackendOnline = health.backend.status === 'online' && !offlineError;
-
   const kpis = [
-    {
-      label: 'Total URLs Scanned',
-      value: isBackendOnline ? formatNumber(summary.totalScans) : '—',
-      icon: ScanSearch,
-      tone: 'text-accent-primary',
-      helper: 'Cumulative analyzed links',
-    },
-    {
-      label: 'Phishing Detected',
-      value: isBackendOnline ? formatNumber(summary.phishingDetected) : '—',
-      icon: ShieldAlert,
-      tone: 'text-status-danger',
-      helper: 'Flagged high-risk URLs',
-    },
-    {
-      label: 'Legitimate Predictions',
-      value: isBackendOnline ? formatNumber(summary.legitimatePredictions) : '—',
-      icon: ShieldCheck,
-      tone: 'text-status-success',
-      helper: 'Classified safe targets',
-    },
-    {
-      label: 'Blockchain Verified',
-      value: isBackendOnline ? formatNumber(summary.blockchainRecordsVerified) : '—',
-      icon: Blocks,
-      tone: 'text-accent-secondary',
-      helper: 'Anchored SHA-256 digests',
-    },
-    {
-      label: 'Model Evaluation Accuracy',
-      value: formatPercent(summary.modelAccuracy),
-      icon: BrainCircuit,
-      tone: 'text-accent-primary',
-      helper: 'Reported from ML artifact',
-    },
+    { label: 'Total URLs Scanned', value: formatNumber(stats?.totalUrlsScanned), icon: ScanSearch, tone: 'text-accent-primary' },
+    { label: 'Phishing Predictions', value: formatNumber(stats?.phishingPredictions), icon: ShieldAlert, tone: 'text-status-danger' },
+    { label: 'Legitimate Predictions', value: formatNumber(stats?.legitimatePredictions), icon: ShieldCheck, tone: 'text-status-success' },
+    { label: 'High-Risk URLs Detected', value: formatNumber(stats?.highRiskUrlsDetected), icon: Activity, tone: 'text-status-warning' },
+    { label: 'Verified Blockchain', value: formatNumber(stats?.verifiedBlockchainRecords), icon: Blocks, tone: 'text-accent-secondary' },
+    { label: 'Pending Blockchain', value: formatNumber(stats?.pendingBlockchainRecords), icon: Clock, tone: 'text-status-warning' },
+    { label: 'Community Reports', value: formatNumber(stats?.communityReports), icon: Flag, tone: 'text-accent-primary' },
+    { label: 'Model Eval Accuracy', value: formatPercent(stats?.modelEvaluationAccuracy), icon: BrainCircuit, tone: 'text-status-success' },
   ];
 
   return (
     <div className="space-y-6">
-      {/* Service Status Bar */}
+      {/* Infrastructure Health Strip */}
       <div className="grid gap-4 md:grid-cols-3">
         <GlassCard padding="sm" className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-border-subtle bg-bg-secondary text-accent-primary">
-              <Server className="h-4 w-4" />
-            </div>
+            <Server className="h-5 w-5 text-accent-primary" />
             <div>
-              <p className="text-xs font-medium text-text-muted">Backend Service</p>
-              <p className="text-sm font-semibold text-text-primary">FastAPI Gateway</p>
+              <p className="text-[11px] text-text-muted">Backend &amp; SQLite</p>
+              <p className="text-sm font-semibold text-text-primary">FastAPI ORM</p>
             </div>
           </div>
           <HealthStatusBadge state={health.backend.status} />
@@ -156,253 +94,234 @@ export function DashboardPage() {
 
         <GlassCard padding="sm" className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-border-subtle bg-bg-secondary text-accent-secondary">
-              <Blocks className="h-4 w-4" />
-            </div>
+            <BrainCircuit className="h-5 w-5 text-accent-primary" />
             <div>
-              <p className="text-xs font-medium text-text-muted">Blockchain Connection</p>
+              <p className="text-[11px] text-text-muted">ML Inference</p>
               <p className="text-sm font-semibold text-text-primary">
-                {health.blockchain.networkName || 'Ethereum RPC'}
+                {health.mlModel.activeModel || 'Awaiting Artifact'}
+              </p>
+            </div>
+          </div>
+          <HealthStatusBadge state={health.mlModel.status} />
+        </GlassCard>
+
+        <GlassCard padding="sm" className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Blocks className="h-5 w-5 text-accent-secondary" />
+            <div>
+              <p className="text-[11px] text-text-muted">Ethereum Registry</p>
+              <p className="text-sm font-semibold text-text-primary">
+                {health.blockchain.networkName || 'Hardhat RPC'}
               </p>
             </div>
           </div>
           <HealthStatusBadge state={health.blockchain.status} />
         </GlassCard>
-
-        <GlassCard padding="sm" className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-border-subtle bg-bg-secondary text-accent-primary">
-              <BrainCircuit className="h-4 w-4" />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-text-muted">ML Model Status</p>
-              <p className="text-sm font-semibold text-text-primary">
-                {health.mlModel.activeModel || 'Scikit-learn Pipeline'}
-              </p>
-            </div>
-          </div>
-          <HealthStatusBadge
-            state={health.mlModel.status}
-            label={health.mlModel.status === 'online' ? 'Loaded' : 'Unavailable'}
-          />
-        </GlassCard>
       </div>
 
-      {!isBackendOnline && (
+      {hasError && (
         <ServiceOfflineNotice
-          title="Awaiting Backend Telemetry"
-          description={
-            offlineError ||
-            'Dashboard metrics remain in an honest empty state until the FastAPI backend, SQLite database, and Hardhat node are active.'
-          }
-          onRetry={() => void handleRefresh()}
-          isRetrying={loading}
+          title="Unable to Load Dashboard Telemetry"
+          description={statsQuery.error instanceof Error ? statsQuery.error.message : 'Backend unavailable.'}
+          onRetry={() => void refetchAll()}
         />
       )}
 
-      {/* KPI Metrics Row */}
-      {loading ? (
-        <KpiSkeletonGrid count={5} />
+      {/* 8 KPI Cards */}
+      {isLoading ? (
+        <KpiSkeletonGrid count={8} />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {kpis.map((kpi) => {
             const Icon = kpi.icon;
             return (
               <GlassCard key={kpi.label} hover padding="sm">
-                <div className="flex items-start justify-between">
-                  <p className="text-xs font-medium text-text-muted">{kpi.label}</p>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-text-muted">{kpi.label}</span>
                   <Icon className={`h-4 w-4 ${kpi.tone}`} />
                 </div>
-                <p className="mt-3 font-mono text-2xl font-bold tracking-tight text-text-primary">
-                  {kpi.value}
-                </p>
-                <p className="mt-1 text-[11px] text-text-muted">{kpi.helper}</p>
+                <p className="mt-2.5 font-mono text-2xl font-bold text-text-primary">{kpi.value}</p>
               </GlassCard>
             );
           })}
         </div>
       )}
 
-      {/* Charts Grid */}
+      {/* Daily Scanning Activity & Threat Distribution */}
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Threat Distribution Doughnut Chart */}
-        <GlassCard className="lg:col-span-5">
+        <GlassCard className="lg:col-span-7">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-base font-semibold text-text-primary">Threat Distribution</h2>
-              <p className="text-xs text-text-muted">Breakdown of analyzed URL verdicts</p>
+              <h2 className="text-base font-semibold text-text-primary">Daily Scanning Activity</h2>
+              <p className="text-xs text-text-muted">Real SQLite daily counts for your account</p>
             </div>
             <button
               type="button"
-              onClick={() => void handleRefresh()}
-              aria-label="Refresh dashboard charts"
-              className="rounded-lg p-1.5 text-text-muted transition-colors hover:bg-bg-secondary hover:text-text-primary"
+              onClick={() => void refetchAll()}
+              aria-label="Refresh dashboard"
+              className="rounded-lg p-1.5 text-text-muted hover:bg-bg-secondary hover:text-text-primary"
             >
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className="h-4 w-4" />
             </button>
           </div>
-
-          <div className="mt-4 h-72">
-            {loading ? (
+          <div className="mt-4 h-64">
+            {activityQuery.isLoading ? (
               <Skeleton className="h-full w-full" />
-            ) : summary.threatDistribution.length === 0 ? (
+            ) : !activity?.dailyActivity.length ? (
               <EmptyState
                 compact
-                icon={Activity}
-                title="No Distribution Data Available"
-                description="Threat category proportions will render here once scans are processed by the ML backend."
+                icon={ScanSearch}
+                title="No Daily Scans Recorded Yet"
+                description="Analyze your first URL in the Scanner to begin populating real telemetry charts."
                 actionLabel="Open URL Scanner"
                 actionTo="/scanner"
               />
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={summary.threatDistribution}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={62}
-                    outerRadius={92}
-                    paddingAngle={4}
-                  >
-                    {summary.threatDistribution.map((entry) => (
-                      <Cell key={entry.name} fill={entry.color} stroke="transparent" />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: 'var(--bg-elevated)',
-                      borderColor: 'var(--border-subtle)',
-                      borderRadius: '12px',
-                      color: 'var(--text-primary)',
-                      fontSize: '12px',
-                    }}
-                  />
-                </PieChart>
+                <LineChart data={activity.dailyActivity}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+                  <XAxis dataKey="date" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
+                  <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 11 }} allowDecimals={false} />
+                  <Tooltip contentStyle={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', borderRadius: '10px', fontSize: '12px' }} />
+                  <Line type="monotone" dataKey="phishing" name="Phishing" stroke="#EF4444" strokeWidth={2} />
+                  <Line type="monotone" dataKey="legitimate" name="Legitimate" stroke="#22C55E" strokeWidth={2} />
+                </LineChart>
               </ResponsiveContainer>
             )}
           </div>
         </GlassCard>
 
-        {/* Scanning Activity Line Chart */}
-        <GlassCard className="lg:col-span-7">
-          <div>
-            <h2 className="text-base font-semibold text-text-primary">Scanning Activity Trend</h2>
-            <p className="text-xs text-text-muted">
-              Daily phishing vs. legitimate detections over time
-            </p>
-          </div>
-
-          <div className="mt-4 h-72">
-            {loading ? (
+        <GlassCard className="lg:col-span-5">
+          <h2 className="text-base font-semibold text-text-primary">Threat Classification Distribution</h2>
+          <p className="text-xs text-text-muted">Phishing vs. Legitimate URL ratio</p>
+          <div className="mt-4 h-64">
+            {distQuery.isLoading ? (
               <Skeleton className="h-full w-full" />
-            ) : summary.scanningActivity.length === 0 ? (
+            ) : !dist?.classificationDistribution.length ? (
               <EmptyState
                 compact
-                icon={ScanSearch}
-                title="No Scanning Activity Recorded"
-                description="Time-series volume appears once URL scans are logged in the SQLite telemetry store."
+                icon={Activity}
+                title="No Classification Data"
+                description="Classification proportions appear once URLs have been scanned."
               />
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={summary.scanningActivity}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-                  <XAxis
-                    dataKey="date"
-                    tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
-                    axisLine={{ stroke: 'var(--border-subtle)' }}
-                  />
-                  <YAxis
-                    tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
-                    axisLine={{ stroke: 'var(--border-subtle)' }}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: 'var(--bg-elevated)',
-                      borderColor: 'var(--border-subtle)',
-                      borderRadius: '12px',
-                      color: 'var(--text-primary)',
-                      fontSize: '12px',
-                    }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="phishing"
-                    name="Phishing"
-                    stroke="#EF4444"
-                    strokeWidth={2.2}
-                    dot={{ r: 3 }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="legitimate"
-                    name="Legitimate"
-                    stroke="#22C55E"
-                    strokeWidth={2.2}
-                    dot={{ r: 3 }}
-                  />
-                </LineChart>
+                <PieChart>
+                  <Pie
+                    data={dist.classificationDistribution}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={56}
+                    outerRadius={86}
+                    paddingAngle={4}
+                  >
+                    {dist.classificationDistribution.map((item) => (
+                      <Cell key={item.name} fill={item.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip contentStyle={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', borderRadius: '10px', fontSize: '12px' }} />
+                </PieChart>
               </ResponsiveContainer>
             )}
           </div>
         </GlassCard>
       </div>
 
-      {/* Bottom Tables: Recent Scans & Recent Blockchain Transactions */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* Weekly Trends, Risk Level Distribution & Blockchain Activity */}
+      <div className="grid gap-6 lg:grid-cols-3">
         <GlassCard>
+          <h2 className="text-sm font-semibold text-text-primary">Weekly Scanning Trends</h2>
+          <div className="mt-3 h-52">
+            {!activity?.weeklyTrends.length ? (
+              <EmptyState compact icon={ScanSearch} title="No Weekly Trends" description="Weekly scan volume populates automatically." />
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={activity.weeklyTrends}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+                  <XAxis dataKey="week" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} />
+                  <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 10 }} allowDecimals={false} />
+                  <Tooltip contentStyle={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', borderRadius: '10px', fontSize: '12px' }} />
+                  <Area type="monotone" dataKey="total" stroke="#00D9FF" fill="#00D9FF" fillOpacity={0.18} />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </GlassCard>
+
+        <GlassCard>
+          <h2 className="text-sm font-semibold text-text-primary">Risk Level Distribution</h2>
+          <div className="mt-3 h-52">
+            {!dist?.riskLevelDistribution.length ? (
+              <EmptyState compact icon={ShieldAlert} title="No Risk Buckets" description="Low, Moderate, High, and Critical counts render after scanning." />
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={dist.riskLevelDistribution}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+                  <XAxis dataKey="level" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} />
+                  <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 10 }} allowDecimals={false} />
+                  <Tooltip contentStyle={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', borderRadius: '10px', fontSize: '12px' }} />
+                  <Bar dataKey="count" fill="#8B5CF6" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </GlassCard>
+
+        <GlassCard>
+          <h2 className="text-sm font-semibold text-text-primary">Blockchain Transaction Activity</h2>
+          <div className="mt-3 h-52">
+            {!activity?.blockchainActivity.length ? (
+              <EmptyState compact icon={Blocks} title="No Anchored Txs" description="Daily Ethereum confirmations appear here after anchoring scans." />
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={activity.blockchainActivity}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+                  <XAxis dataKey="date" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} />
+                  <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 10 }} allowDecimals={false} />
+                  <Tooltip contentStyle={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', borderRadius: '10px', fontSize: '12px' }} />
+                  <Bar dataKey="confirmed" fill="#22C55E" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </GlassCard>
+      </div>
+
+      {/* Recent Scans & ML Model Performance Overview */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <GlassCard className="lg:col-span-7">
           <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-semibold text-text-primary">Recent Scanning Activity</h2>
-              <p className="text-xs text-text-muted">Latest URL evaluations from the ML service</p>
-            </div>
-            <Link
-              to="/history"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-accent-primary hover:underline"
-            >
-              <span>All History</span>
+            <h2 className="text-base font-semibold text-text-primary">Recent Scan Activity</h2>
+            <Link to="/history" className="inline-flex items-center gap-1 text-xs font-semibold text-accent-primary hover:underline">
+              <span>View All</span>
               <ExternalLink className="h-3 w-3" />
             </Link>
           </div>
-
           <div className="mt-4">
-            {loading ? (
-              <div className="space-y-2.5">
-                <Skeleton className="h-12 w-full" />
-                <Skeleton className="h-12 w-full" />
-                <Skeleton className="h-12 w-full" />
-              </div>
-            ) : summary.recentScans.length === 0 ? (
+            {!stats?.recentScans.length ? (
               <EmptyState
                 compact
-                icon={CheckCircle2}
-                title="No Recent URL Scans"
-                description="Analyzed URLs will appear here with prediction confidence and risk scores."
+                icon={ScanSearch}
+                title="No Scans Yet"
+                description="Your recent URL, bulk, and QR scans will appear here."
                 actionLabel="Scan a URL"
                 actionTo="/scanner"
               />
             ) : (
               <div className="divide-y divide-border-subtle">
-                {summary.recentScans.map((scan) => (
-                  <div
-                    key={scan.scanId}
-                    className="flex items-center justify-between gap-3 py-3 text-sm"
-                  >
+                {stats.recentScans.map((scan) => (
+                  <div key={scan.scanId} className="flex items-center justify-between gap-3 py-3 text-xs">
                     <div className="min-w-0">
-                      <p className="truncate font-mono text-xs font-medium text-text-primary">
-                        {scan.hostname}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-text-muted">
-                        {formatTimestamp(scan.analyzedAt)}
+                      <p className="truncate font-mono font-semibold text-text-primary">{scan.hostname}</p>
+                      <p className="text-[11px] text-text-muted">
+                        {scan.scanType.toUpperCase()} • {formatTimestamp(scan.createdAt)}
                       </p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2.5">
-                      <span className="font-mono text-xs font-semibold text-text-secondary">
-                        {scan.riskScore}/100
-                      </span>
+                    <div className="flex shrink-0 items-center gap-2">
                       <PredictionBadge prediction={scan.prediction} />
+                      <BlockchainStatusBadge status={scan.blockchainStatus} />
                     </div>
                   </div>
                 ))}
@@ -411,62 +330,40 @@ export function DashboardPage() {
           </div>
         </GlassCard>
 
-        <GlassCard>
+        <GlassCard className="lg:col-span-5">
           <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-semibold text-text-primary">
-                Recent Blockchain Transactions
-              </h2>
-              <p className="text-xs text-text-muted">
-                Latest scan digests anchored on Ethereum
-              </p>
-            </div>
-            <Link
-              to="/explorer"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-accent-secondary hover:underline"
-            >
-              <span>Explorer</span>
-              <ExternalLink className="h-3 w-3" />
+            <h2 className="text-base font-semibold text-text-primary">ML Model Overview</h2>
+            <Link to="/ml-analytics" className="text-xs font-semibold text-accent-primary hover:underline">
+              Open Lab
             </Link>
           </div>
-
-          <div className="mt-4">
-            {loading ? (
-              <div className="space-y-2.5">
-                <Skeleton className="h-12 w-full" />
-                <Skeleton className="h-12 w-full" />
-                <Skeleton className="h-12 w-full" />
+          {mlQuery.data ? (
+            <div className="mt-4 space-y-3 text-xs">
+              <div className="rounded-xl border border-border-subtle bg-bg-secondary/40 p-3">
+                <p className="text-text-muted">Active Classifier</p>
+                <p className="mt-0.5 font-semibold text-text-primary">
+                  {mlQuery.data.activeModel.name} (v{mlQuery.data.activeModel.version})
+                </p>
+                <p className="mt-0.5 text-[11px] text-text-muted">{mlQuery.data.dataset.name}</p>
               </div>
-            ) : summary.recentTransactions.length === 0 ? (
-              <EmptyState
-                compact
-                icon={Blocks}
-                title="No On-Chain Transactions Yet"
-                description="Verified Ethereum transaction receipts appear here once scans are anchored via Web3.py."
-                actionLabel="Open Blockchain Explorer"
-                actionTo="/explorer"
-              />
-            ) : (
-              <div className="divide-y divide-border-subtle">
-                {summary.recentTransactions.map((tx) => (
-                  <div
-                    key={tx.recordId}
-                    className="flex items-center justify-between gap-3 py-3 text-sm"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-mono text-xs font-medium text-text-primary">
-                        {truncateMiddle(tx.txHash, 12, 10)}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-text-muted">
-                        Block #{tx.blockNumber} • {formatTimestamp(tx.timestamp)}
-                      </p>
-                    </div>
-                    <BlockchainStatusBadge status={tx.verified ? 'verified' : 'pending'} />
-                  </div>
-                ))}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="rounded-xl border border-border-subtle p-3">
+                  <p className="text-text-muted">Test Accuracy</p>
+                  <p className="mt-1 font-mono text-base font-bold text-text-primary">
+                    {formatPercent(mlQuery.data.activeModel.accuracy)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border-subtle p-3">
+                  <p className="text-text-muted">Test F1-Score</p>
+                  <p className="mt-1 font-mono text-base font-bold text-text-primary">
+                    {formatPercent(mlQuery.data.activeModel.f1Score)}
+                  </p>
+                </div>
               </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            <EmptyState compact icon={BrainCircuit} title="ML Metrics Unavailable" description="Ensure trained artifacts exist in ml/." />
+          )}
         </GlassCard>
       </div>
     </div>

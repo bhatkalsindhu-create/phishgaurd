@@ -1,0 +1,660 @@
+{
+  "generatedAt": "2026-11-25T04:40:45.028697+00:00",
+  "experiments": [
+    {
+      "id": 1,
+      "name": "Logistic Regression Phishing Classification",
+      "result": {
+        "modelName": "Logistic Regression",
+        "accuracy": 0.842,
+        "precision": 0.911,
+        "recall": 0.7585,
+        "f1Score": 0.8278,
+        "rocAuc": 0.9051,
+        "falsePositiveRate": 0.0743,
+        "falseNegativeRate": 0.2415,
+        "trainingDurationSeconds": 1.062,
+        "predictionLatencyMsPerUrl": 0.0339,
+        "confusionMatrix": {
+          "truePositive": 1586,
+          "falsePositive": 155,
+          "trueNegative": 1930,
+          "falseNegative": 505
+        },
+        "rocCurve": [
+          {
+            "fpr": 0.0,
+            "tpr": 0.0
+          },
+          {
+            "fpr": 0.0,
+            "tpr": 0.1234
+          },
+          {
+            "fpr": 0.0,
+            "tpr": 0.187
+          },
+          {
+            "fpr": 0.0005,
+            "tpr": 0.2721
+          },
+          {
+            "fpr": 0.001,
+            "tpr": 0.4663
+          },
+          {
+            "fpr": 0.0034,
+            "tpr": 0.5854
+          },
+          {
+            "fpr": 0.0062,
+            "tpr": 0.6155
+          },
+          {
+            "fpr": 0.0115,
+            "tpr": 0.6375
+          },
+          {
+            "fpr": 0.0149,
+            "tpr": 0.6729
+          },
+          {
+            "fpr": 0.0192,
+            "tpr": 0.6877
+          },
+          {
+            "fpr": 0.0273,
+            "tpr": 0.7025
+          },
+          {
+            "fpr": 0.0307,
+            "tpr": 0.715
+          },
+          {
+            "fpr": 0.036,
+            "tpr": 0.7217
+          },
+          {
+            "fpr": 0.0427,
+            "tpr": 0.7331
+          },
+          {
+            "fpr": 0.0513,
+            "tpr": 0.7408
+          },
+          {
+            "fpr": 0.0576,
+            "tpr": 0.7484
+          },
+          {
+            "fpr": 0.0705,
+            "tpr": 0.7551
+          },
+          {
+            "fpr": 0.0763,
+            "tpr": 0.7614
+          },
+          {
+            "fpr": 0.0873,
+            "tpr": 0.7671
+          },
+          {
+            "fpr": 0.0959,
+            "tpr": 0.7724
+          },
+          {
+            "fpr": 0.1036,
+            "tpr": 0.781
+          },
+          {
+            "fpr": 0.1132,
+            "tpr": 0.7886
+          },
+          {
+            "fpr": 0.1376,
+            "tpr": 0.7953
+          },
+          {
+            "fpr": 0.1448,
+            "tpr": 0.8015
+          },
+          {
+            "fpr": 0.1573,
+            "tpr": 0.8077
+          },
+          {
+            "fpr": 0.1799,
+            "tpr": 0.8121
+          },
+          {
+            "fpr": 0.1952,
+            "tpr": 0.8187
+          },
+          {
+            "fpr": 0.2101,
+            "tpr": 0.8254
+          },
+          {
+            "fpr": 0.2197,
+            "tpr": 0.8331
+          },
+          {
+            "fpr": 0.235,
+            "tpr": 0.8384
+          },
+          {
+            "fpr": 0.2494,
+            "tpr": 0.8465
+          },
+          {
+            "fpr": 0.2624,
+            "tpr": 0.8513
+          },
+          {
+            "fpr": 0.2715,
+            "tpr": 0.8565
+          },
+          {
+            "fpr": 0.2782,
+            "tpr": 0.8618
+          },
+          {
+            "fpr": 0.2974,
+            "tpr": 0.8666
+          },
+          {
+            "fpr": 0.3065,
+            "tpr": 0.8704
+          },
+          {
+            "fpr": 0.3228,
+            "tpr": 0.8742
+          },
+          {
+            "fpr": 0.3357,
+            "tpr": 0.878
+          },
+          {
+            "fpr": 0.3578,
+            "tpr": 0.8857
+          },
+          {
+            "fpr": 0.3741,
+            "tpr": 0.8914
+          },
+          {
+            "fpr": 0.3861,
+            "tpr": 0.8977
+          },
+          {
+            "fpr": 0.4062,
+            "tpr": 0.902
+          },
+          {
+            "fpr": 0.4177,
+            "tpr": 0.9077
+          },
+          {
+            "fpr": 0.4345,
+            "tpr": 0.9139
+          },
+          {
+            "fpr": 0.4676,
+            "tpr": 0.9177
+          },
+          {
+            "fpr": 0.4753,
+            "tpr": 0.923
+          },
+          {
+            "fpr": 0.4906,
+            "tpr": 0.9297
+          },
+          {
+            "fpr": 0.5098,
+            "tpr": 0.935
+          },
+          {
+            "fpr": 0.5295,
+            "tpr": 0.9393
+          },
+          {
+            "fpr": 0.5544,
+            "tpr": 0.9455
+          },
+          {
+            "fpr": 0.5918,
+            "tpr": 0.9512
+          },
+          {
+            "fpr": 0.6072,
+            "tpr": 0.9565
+          },
+          {
+            "fpr": 0.6317,
+            "tpr": 0.9613
+          },
+          {
+            "fpr": 0.6513,
+            "tpr": 0.9675
+          },
+          {
+            "fpr": 0.6791,
+            "tpr": 0.9727
+          },
+          {
+            "fpr": 0.7012,
+            "tpr": 0.9775
+          },
+          {
+            "fpr": 0.7444,
+            "tpr": 0.9813
+          },
+          {
+            "fpr": 0.7851,
+            "tpr": 0.9866
+          },
+          {
+            "fpr": 0.8412,
+            "tpr": 0.9909
+          },
+          {
+            "fpr": 0.859,
+            "tpr": 0.9952
+          },
+          {
+            "fpr": 0.9218,
+            "tpr": 0.9995
+          },
+          {
+            "fpr": 1.0,
+            "tpr": 1.0
+          }
+        ],
+        "isProduction": true
+      }
+    },
+    {
+      "id": 2,
+      "name": "Random Forest Phishing Classification",
+      "result": {
+        "modelName": "Random Forest",
+        "accuracy": 0.8386,
+        "precision": 0.9431,
+        "recall": 0.7212,
+        "f1Score": 0.8173,
+        "rocAuc": 0.8986,
+        "falsePositiveRate": 0.0436,
+        "falseNegativeRate": 0.2788,
+        "trainingDurationSeconds": 1.24,
+        "predictionLatencyMsPerUrl": 0.0425,
+        "confusionMatrix": {
+          "truePositive": 1508,
+          "falsePositive": 91,
+          "trueNegative": 1994,
+          "falseNegative": 583
+        },
+        "rocCurve": [
+          {
+            "fpr": 0.0,
+            "tpr": 0.0
+          },
+          {
+            "fpr": 0.0,
+            "tpr": 0.0507
+          },
+          {
+            "fpr": 0.0,
+            "tpr": 0.0918
+          },
+          {
+            "fpr": 0.0,
+            "tpr": 0.1435
+          },
+          {
+            "fpr": 0.0,
+            "tpr": 0.1798
+          },
+          {
+            "fpr": 0.0,
+            "tpr": 0.2645
+          },
+          {
+            "fpr": 0.0,
+            "tpr": 0.3118
+          },
+          {
+            "fpr": 0.0,
+            "tpr": 0.373
+          },
+          {
+            "fpr": 0.0,
+            "tpr": 0.4849
+          },
+          {
+            "fpr": 0.0014,
+            "tpr": 0.5294
+          },
+          {
+            "fpr": 0.0043,
+            "tpr": 0.5796
+          },
+          {
+            "fpr": 0.0072,
+            "tpr": 0.6136
+          },
+          {
+            "fpr": 0.0139,
+            "tpr": 0.6279
+          },
+          {
+            "fpr": 0.0197,
+            "tpr": 0.6557
+          },
+          {
+            "fpr": 0.0259,
+            "tpr": 0.6791
+          },
+          {
+            "fpr": 0.0312,
+            "tpr": 0.7011
+          },
+          {
+            "fpr": 0.0374,
+            "tpr": 0.7111
+          },
+          {
+            "fpr": 0.046,
+            "tpr": 0.7231
+          },
+          {
+            "fpr": 0.0523,
+            "tpr": 0.736
+          },
+          {
+            "fpr": 0.0595,
+            "tpr": 0.7437
+          },
+          {
+            "fpr": 0.0681,
+            "tpr": 0.7499
+          },
+          {
+            "fpr": 0.0772,
+            "tpr": 0.7628
+          },
+          {
+            "fpr": 0.0873,
+            "tpr": 0.7704
+          },
+          {
+            "fpr": 0.0974,
+            "tpr": 0.7762
+          },
+          {
+            "fpr": 0.1161,
+            "tpr": 0.7838
+          },
+          {
+            "fpr": 0.1271,
+            "tpr": 0.791
+          },
+          {
+            "fpr": 0.1444,
+            "tpr": 0.7991
+          },
+          {
+            "fpr": 0.1568,
+            "tpr": 0.8092
+          },
+          {
+            "fpr": 0.1775,
+            "tpr": 0.8164
+          },
+          {
+            "fpr": 0.1966,
+            "tpr": 0.8254
+          },
+          {
+            "fpr": 0.2288,
+            "tpr": 0.836
+          },
+          {
+            "fpr": 0.2446,
+            "tpr": 0.8427
+          },
+          {
+            "fpr": 0.2604,
+            "tpr": 0.8479
+          },
+          {
+            "fpr": 0.2806,
+            "tpr": 0.8537
+          },
+          {
+            "fpr": 0.3017,
+            "tpr": 0.8584
+          },
+          {
+            "fpr": 0.3247,
+            "tpr": 0.8632
+          },
+          {
+            "fpr": 0.3458,
+            "tpr": 0.868
+          },
+          {
+            "fpr": 0.3645,
+            "tpr": 0.8752
+          },
+          {
+            "fpr": 0.3842,
+            "tpr": 0.8804
+          },
+          {
+            "fpr": 0.4038,
+            "tpr": 0.8876
+          },
+          {
+            "fpr": 0.423,
+            "tpr": 0.8943
+          },
+          {
+            "fpr": 0.4456,
+            "tpr": 0.8996
+          },
+          {
+            "fpr": 0.4614,
+            "tpr": 0.9053
+          },
+          {
+            "fpr": 0.4825,
+            "tpr": 0.9115
+          },
+          {
+            "fpr": 0.5007,
+            "tpr": 0.9177
+          },
+          {
+            "fpr": 0.5151,
+            "tpr": 0.923
+          },
+          {
+            "fpr": 0.542,
+            "tpr": 0.9278
+          },
+          {
+            "fpr": 0.5535,
+            "tpr": 0.9326
+          },
+          {
+            "fpr": 0.5717,
+            "tpr": 0.9378
+          },
+          {
+            "fpr": 0.589,
+            "tpr": 0.9436
+          },
+          {
+            "fpr": 0.6197,
+            "tpr": 0.9498
+          },
+          {
+            "fpr": 0.647,
+            "tpr": 0.9555
+          },
+          {
+            "fpr": 0.6763,
+            "tpr": 0.9608
+          },
+          {
+            "fpr": 0.695,
+            "tpr": 0.9665
+          },
+          {
+            "fpr": 0.7194,
+            "tpr": 0.9718
+          },
+          {
+            "fpr": 0.7386,
+            "tpr": 0.9766
+          },
+          {
+            "fpr": 0.7679,
+            "tpr": 0.9804
+          },
+          {
+            "fpr": 0.7894,
+            "tpr": 0.9842
+          },
+          {
+            "fpr": 0.8307,
+            "tpr": 0.9885
+          },
+          {
+            "fpr": 0.8614,
+            "tpr": 0.9928
+          },
+          {
+            "fpr": 0.9122,
+            "tpr": 0.9957
+          },
+          {
+            "fpr": 0.9703,
+            "tpr": 0.9981
+          },
+          {
+            "fpr": 1.0,
+            "tpr": 1.0
+          }
+        ],
+        "isProduction": false
+      }
+    },
+    {
+      "id": 3,
+      "name": "Model Performance Comparison on Identical Held-Out Test Set",
+      "winnerByValidationF1": "Logistic Regression",
+      "testingSamples": 4176
+    },
+    {
+      "id": 4,
+      "name": "Confusion Matrix & ROC-AUC Evaluation",
+      "logisticRegressionAuc": 0.9051,
+      "randomForestAuc": 0.8986,
+      "activeConfusionMatrix": {
+        "truePositive": 1586,
+        "falsePositive": 155,
+        "trueNegative": 1930,
+        "falseNegative": 505
+      }
+    },
+    {
+      "id": 5,
+      "name": "Global Feature Importance Analysis (Random Forest)",
+      "topFeatures": [
+        {
+          "feature": "char_ngrams_tfidf",
+          "label": "URL Character N-Gram Patterns",
+          "importance": 0.611
+        },
+        {
+          "feature": "digit_ratio",
+          "label": "Digit Density Ratio",
+          "importance": 0.1198
+        },
+        {
+          "feature": "subdomain_count",
+          "label": "Subdomain Count",
+          "importance": 0.0878
+        },
+        {
+          "feature": "domain_entropy",
+          "label": "Domain Entropy",
+          "importance": 0.0443
+        },
+        {
+          "feature": "domain_length",
+          "label": "Domain Length",
+          "importance": 0.0356
+        },
+        {
+          "feature": "hyphen_count",
+          "label": "Hyphen Count",
+          "importance": 0.0344
+        },
+        {
+          "feature": "suspicious_tld",
+          "label": "High-Risk TLD Signal",
+          "importance": 0.0325
+        },
+        {
+          "feature": "suspicious_keyword_count",
+          "label": "Suspicious Keywords",
+          "importance": 0.0147
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Blockchain Transaction Creation & Retrieval",
+      "result": {
+        "connected": true,
+        "transactionHash": "0x126112e6108051324ecb4a2ba0fe205c0d5080f42da66505d2c9c0a3ef54feba",
+        "blockNumber": 2,
+        "gasUsed": 252237,
+        "confirmationDurationSeconds": 0.0141,
+        "originalVerificationMatched": true,
+        "tamperedVerificationMatched": false,
+        "tamperedStatus": "mismatch"
+      }
+    },
+    {
+      "id": 7,
+      "name": "Tamper-Evident Integrity Verification (Original vs Modified Copy)",
+      "originalMatched": true,
+      "modifiedMatched": false,
+      "modifiedStatus": "mismatch"
+    },
+    {
+      "id": 8,
+      "name": "FastAPI Live Prediction Response Time",
+      "averageMs": 11.86,
+      "minMs": 5.87,
+      "maxMs": 33.12
+    },
+    {
+      "id": 9,
+      "name": "Blockchain Confirmation Time & Gas Consumption",
+      "confirmationDurationSeconds": 0.0141,
+      "gasUsed": 252237
+    },
+    {
+      "id": 10,
+      "name": "Input Validation & Authorization Security Verification",
+      "unauthenticatedDashboardStatus": 401,
+      "nonAdminAccessStatus": 403,
+      "malformedUrlStatus": 400
+    }
+  ]
+}

@@ -19,7 +19,7 @@ export function ServiceOfflineNotice({
   onRetry,
   isRetrying = false,
 }: ServiceOfflineNoticeProps) {
-  const { health, isApiConfigured, refreshHealth, isChecking } = useSystemStatus();
+  const { health, refreshHealth, isChecking } = useSystemStatus();
   const { showToast } = useToast();
 
   const handleRetry = async () => {
@@ -47,9 +47,8 @@ export function ServiceOfflineNotice({
   const resolvedDescription =
     message ??
     description ??
-    (isApiConfigured
-      ? health.backend.message
-      : 'Frontend is operating in Phase 1 standalone UI mode. Configure VITE_API_BASE_URL in frontend/.env and start the FastAPI + ML + Hardhat services to stream live telemetry.');
+    (health.backend.message ||
+      'Unable to reach the FastAPI backend. Ensure FastAPI (8000), ML models, and Hardhat RPC (8545) are running.');
 
   return (
     <div

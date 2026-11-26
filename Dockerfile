@@ -27,10 +27,13 @@ RUN cd /app/blockchain && npm install --no-audit --no-fund
 COPY blockchain /app/blockchain
 RUN cd /app/blockchain && npx hardhat compile
 
-# Copy ML inference code & pre-trained artifacts, Backend API, and startup script
+# Copy ML inference code & trained artifacts, Backend API, and startup script
 COPY ml/__init__.py /app/ml/__init__.py
-COPY ml/src /app/ml/src
-COPY ml/artifacts /app/ml/artifacts
+COPY ml/feature_extraction.py /app/ml/feature_extraction.py
+COPY ml/predict.py /app/ml/predict.py
+COPY ml/metrics.json /app/ml/metrics.json
+COPY ml/models /app/ml/models
+COPY ml/experiments /app/ml/experiments
 COPY backend /app/backend
 COPY scripts/start_render.sh /app/scripts/start_render.sh
 RUN chmod +x /app/scripts/start_render.sh

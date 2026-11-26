@@ -1,381 +1,242 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   Blocks,
-  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
   Copy,
   Eye,
   Hash,
-  Loader2,
+  Info,
   Network,
   RefreshCw,
-  SearchCheck,
-  ServerOff,
+  Search,
   ShieldCheck,
 } from 'lucide-react';
 import {
+  BlockchainStatusBadge,
   EmptyState,
   GlassCard,
   HealthStatusBadge,
   PredictionBadge,
-  ServiceOfflineNotice,
   SlideDrawer,
-  StatusBadge,
   TableSkeleton,
 } from '@/components';
-import { useSystemStatus } from '@/context/SystemStatusContext';
 import { useToast } from '@/context/ToastContext';
-import { ApiError, blockchainService, createDisconnectedBlockchainStatus } from '@/services';
-import type {
-  BlockchainNetworkStatus,
-  BlockchainRecord,
-  BlockchainVerificationResult,
-} from '@/types/api';
+import { blockchainApi } from '@/services/phishguardApi';
+import type { BlockchainRecordItem } from '@/types/api';
 import { formatNumber, formatTimestamp, truncateMiddle } from '@/utils/formatters';
 
 export function ExplorerPage() {
-  const { isApiConfigured } = useSystemStatus();
   const { showToast } = useToast();
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [selectedRecord, setSelectedRecord] = useState<BlockchainRecordItem | null>(null);
+  const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
 
-  const [status, setStatus] = useState<BlockchainNetworkStatus>(() =>
-    createDisconnectedBlockchainStatus(),
-  );
-  const [records, setRecords] = useState<BlockchainRecord[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const statsQuery = useQuery({ queryKey: ['bc-stats'], queryFn: blockchainApi.stats });
+  const recordsQuery = useQuery({
+    queryKey: ['bc-records', page, search],
+    queryFn: () => blockchainApi.records({ page, page_size: 10, search: search.trim() || undefined }),
+  });
 
-  const [verifyQuery, setVerifyQuery] = useState('');
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [verifyResult, setVerifyResult] = useState<BlockchainVerificationResult | null>(null);
-  const [selectedRecord, setSelectedRecord] = useState<BlockchainRecord | null>(null);
+  const stats = statsQuery.data;
+  const records = recordsQuery.data;
 
-  const loadExplorer = useCallback(async () => {
-    if (!isApiConfigured) {
-      setStatus(createDisconnectedBlockchainStatus());
-      setRecords([]);
-      setErrorMsg(
-        'Ethereum RPC node and Web3.py backend are disconnected. Genuine transactions will load here once Hardhat and FastAPI are active.',
-      );
-      return;
-    }
-
-    setLoading(true);
-    setErrorMsg(null);
+  const copyHash = async (val: string | null | undefined, label: string) => {
+    if (!val) return;
     try {
-      const [chainStatus, chainRecords] = await Promise.all([
-        blockchainService.getStatus(),
-        blockchainService.getRecords(),
-      ]);
-      setStatus(chainStatus);
-      setRecords(chainRecords.items);
-    } catch (err) {
-      setStatus(createDisconnectedBlockchainStatus());
-      setRecords([]);
-      setErrorMsg(
-        err instanceof ApiError ? err.message : 'Unable to reach blockchain explorer endpoint.',
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [isApiConfigured]);
-
-  useEffect(() => {
-    void loadExplorer();
-  }, [loadExplorer]);
-
-  const handleCopy = async (value: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      showToast({
-        variant: 'info',
-        title: `${label} copied`,
-        description: truncateMiddle(value, 14, 10),
-      });
+      await navigator.clipboard.writeText(val);
+      showToast({ variant: 'info', title: `${label} copied`, description: truncateMiddle(val, 14, 10) });
     } catch {
-      showToast({
-        variant: 'error',
-        title: 'Clipboard unavailable',
-        description: 'Copy the hexadecimal value directly from the display field.',
-      });
+      showToast({ variant: 'error', title: 'Clipboard blocked' });
     }
   };
 
-  const handleVerifyRecord = async (queryText: string) => {
-    const trimmed = queryText.trim();
-    if (!trimmed) {
-      showToast({
-        variant: 'warning',
-        title: 'Enter a hash or URL',
-        description: 'Provide a transaction hash, URL SHA-256 digest, or URL to verify.',
-      });
-      return;
-    }
-
-    setIsVerifying(true);
-    setVerifyResult(null);
+  const handleVerifyRow = async (scanId: string) => {
     try {
-      const payload = trimmed.startsWith('0x')
-        ? { txHash: trimmed }
-        : /^[a-fA-F0-9]{64}$/.test(trimmed)
-          ? { urlHash: trimmed }
-          : { url: trimmed };
-
-      const res = await blockchainService.verifyRecord(payload);
-      setVerifyResult(res);
+      const res = await blockchainApi.verifyScan(scanId);
+      setVerifyMsg(res.message);
       showToast({
         variant: res.verified ? 'success' : 'warning',
-        title: res.verified ? 'Record verified on-chain' : 'No matching on-chain record',
+        title: res.verified ? 'Verified On-Chain' : 'Verification Notice',
         description: res.message,
       });
     } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? err.message
-          : 'Unable to verify record against Ethereum smart contract.';
-      showToast({
-        variant: 'warning',
-        title: 'Verification Unavailable',
-        description: msg,
-      });
-    } finally {
-      setIsVerifying(false);
+      showToast({ variant: 'error', title: 'Verification failed', description: err instanceof Error ? err.message : 'Error.' });
     }
-  };
-
-  const handleVerifyFormSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    void handleVerifyRecord(verifyQuery);
   };
 
   return (
     <div className="space-y-6">
-      {errorMsg && (
-        <ServiceOfflineNotice
-          title="Ethereum Smart Contract Node Disconnected"
-          description={errorMsg}
-          onRetry={() => void loadExplorer()}
-          isRetrying={loading}
-        />
-      )}
+      <div className="flex items-start gap-2.5 rounded-2xl border border-accent-secondary/30 bg-accent-secondary/5 p-3.5 text-xs text-text-secondary">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent-secondary" />
+        <span>
+          <strong>Network Notice:</strong> When running on the Hardhat local Ethereum development
+          network (Chain ID 31337), transactions are real local EVM receipts—not public mainnet
+          activity—and local ledger state resets if the development node restarts.
+        </span>
+      </div>
 
-      {/* Network Metadata Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      {/* Stats Grid */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <GlassCard padding="sm">
-          <div className="flex items-center justify-between text-xs text-text-muted">
-            <span>Network Name</span>
+          <div className="flex justify-between text-xs text-text-muted">
+            <span>Network &amp; Chain ID</span>
             <Network className="h-4 w-4 text-accent-primary" />
           </div>
-          <p className="mt-2.5 text-base font-bold text-text-primary">
-            {status.networkName || 'Not Connected'}
-          </p>
+          <p className="mt-2 text-sm font-bold text-text-primary">{stats?.networkName || 'Hardhat Local'}</p>
+          <p className="font-mono text-xs text-text-muted">Chain ID: {stats?.chainId ?? '—'}</p>
         </GlassCard>
 
         <GlassCard padding="sm">
-          <div className="flex items-center justify-between text-xs text-text-muted">
-            <span>Chain ID</span>
-            <Hash className="h-4 w-4 text-accent-secondary" />
+          <div className="flex justify-between text-xs text-text-muted">
+            <span>Connection &amp; Block</span>
+            <Blocks className="h-4 w-4 text-accent-secondary" />
           </div>
-          <p className="mt-2.5 font-mono text-base font-bold text-text-primary">
-            {status.chainId ?? '—'}
-          </p>
+          <div className="mt-2 flex items-center justify-between">
+            <HealthStatusBadge state={stats?.connected ? 'online' : 'offline'} />
+            <span className="font-mono text-xs text-text-primary">Block #{stats?.latestBlock ?? '—'}</span>
+          </div>
         </GlassCard>
 
-        <GlassCard padding="sm" className="sm:col-span-2 lg:col-span-1">
-          <div className="flex items-center justify-between text-xs text-text-muted">
+        <GlassCard padding="sm">
+          <div className="flex justify-between text-xs text-text-muted">
             <span>Smart Contract</span>
-            {status.contractAddress && (
-              <button
-                type="button"
-                onClick={() => void handleCopy(status.contractAddress ?? '', 'Contract address')}
-                aria-label="Copy smart contract address"
-                className="text-text-muted hover:text-accent-primary"
-              >
-                <Copy className="h-3.5 w-3.5" />
+            {stats?.contractAddress && (
+              <button type="button" onClick={() => void copyHash(stats.contractAddress, 'Contract address')}>
+                <Copy className="h-3.5 w-3.5 text-text-muted hover:text-accent-primary" />
               </button>
             )}
           </div>
-          <p className="mt-2.5 truncate font-mono text-xs font-semibold text-text-primary">
-            {status.contractAddress
-              ? truncateMiddle(status.contractAddress, 10, 8)
-              : 'Not Deployed'}
+          <p className="mt-2 truncate font-mono text-xs font-semibold text-text-primary">
+            {stats?.contractAddress ? truncateMiddle(stats.contractAddress, 10, 8) : 'Not Deployed'}
+          </p>
+          <p className="font-mono text-[11px] text-text-muted">
+            On-chain records: {formatNumber(stats?.totalRecordedScans)}
           </p>
         </GlassCard>
 
         <GlassCard padding="sm">
-          <div className="flex items-center justify-between text-xs text-text-muted">
-            <span>Connection Status</span>
-            <Blocks className="h-4 w-4 text-accent-secondary" />
+          <div className="flex justify-between text-xs text-text-muted">
+            <span>Confirmed / Avg Confirm</span>
+            <Clock className="h-4 w-4 text-status-success" />
           </div>
-          <div className="mt-2.5">
-            <HealthStatusBadge
-              state={status.connected ? 'online' : 'offline'}
-              label={status.connected ? 'Connected' : 'Disconnected'}
-            />
-          </div>
-        </GlassCard>
-
-        <GlassCard padding="sm">
-          <div className="flex items-center justify-between text-xs text-text-muted">
-            <span>Total Recorded Scans</span>
-            <ShieldCheck className="h-4 w-4 text-status-success" />
-          </div>
-          <p className="mt-2.5 font-mono text-base font-bold text-text-primary">
-            {status.connected ? formatNumber(status.totalRecordedScans) : '—'}
+          <p className="mt-2 font-mono text-sm font-bold text-text-primary">
+            {formatNumber(stats?.confirmedTransactionCount)} tx(s)
+          </p>
+          <p className="font-mono text-[11px] text-text-muted">
+            Avg confirm: {stats?.averageConfirmationSeconds !== null && stats?.averageConfirmationSeconds !== undefined ? `${stats.averageConfirmationSeconds}s` : '—'}
           </p>
         </GlassCard>
       </div>
 
-      {/* Interactive Record Verification Card */}
-      <GlassCard accent="violet">
-        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="text-base font-semibold text-text-primary">
-              Verify On-Chain Audit Integrity
-            </h2>
-            <p className="mt-0.5 text-xs text-text-muted">
-              Query the smart contract by transaction hash, stored URL SHA-256 hash, or raw URL.
-            </p>
+      {verifyMsg && (
+        <GlassCard accent="cyan">
+          <div className="flex items-center gap-2 text-xs text-text-primary">
+            <ShieldCheck className="h-4 w-4 text-accent-primary" />
+            <span>{verifyMsg}</span>
+          </div>
+        </GlassCard>
+      )}
+
+      {/* Search & Records Table */}
+      <GlassCard padding="none" className="overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-5 py-4">
+          <div className="relative flex-1 max-w-md">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Search by transaction hash, scan ID, or URL hash..."
+              className="w-full rounded-xl border border-border-subtle bg-bg-elevated py-2 pl-9 pr-3 font-mono text-xs text-text-primary focus:border-accent-primary focus:outline-none"
+            />
           </div>
           <button
             type="button"
-            onClick={() => void loadExplorer()}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 self-start rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs font-semibold text-text-secondary hover:border-accent-primary/40 hover:text-text-primary"
+            onClick={() => void Promise.all([statsQuery.refetch(), recordsQuery.refetch()])}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2 text-xs font-semibold text-text-primary"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Sync Ledger</span>
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>Refresh Records</span>
           </button>
         </div>
 
-        <form onSubmit={handleVerifyFormSubmit} className="mt-4 flex flex-col gap-3 sm:flex-row">
-          <input
-            type="text"
-            value={verifyQuery}
-            onChange={(e) => setVerifyQuery(e.target.value)}
-            placeholder="0x... transaction hash or 64-char URL SHA-256 digest"
-            aria-label="Transaction hash or URL SHA-256 digest"
-            className="flex-1 rounded-xl border border-border-subtle bg-bg-elevated px-4 py-2.5 font-mono text-xs text-text-primary placeholder:text-text-muted/60 focus:border-accent-secondary focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={isVerifying}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent-secondary px-5 py-2.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-          >
-            {isVerifying ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <SearchCheck className="h-4 w-4" />
-            )}
-            <span>Record Verification</span>
-          </button>
-        </form>
-
-        {verifyResult && (
-          <div
-            className={`mt-4 rounded-xl border p-3.5 text-xs ${
-              verifyResult.verified
-                ? 'border-status-success/30 bg-status-success/10 text-status-success'
-                : 'border-status-warning/30 bg-status-warning/10 text-status-warning'
-            }`}
-          >
-            <div className="flex items-center gap-2 font-semibold">
-              <CheckCircle2 className="h-4 w-4" />
-              <span>{verifyResult.message}</span>
-            </div>
-          </div>
-        )}
-      </GlassCard>
-
-      {/* Blockchain Transactions Table */}
-      <GlassCard padding="none" className="overflow-hidden">
-        <div className="flex items-center justify-between border-b border-border-subtle px-5 py-4">
-          <div>
-            <h2 className="text-base font-semibold text-text-primary">
-              Smart Contract Detection Records
-            </h2>
-            <p className="text-xs text-text-muted">
-              Only authentic on-chain Ethereum transactions are displayed here.
-            </p>
-          </div>
-          <StatusBadge variant="neutral" label={`${records.length} record(s)`} />
-        </div>
-
-        {loading ? (
+        {recordsQuery.isLoading ? (
           <div className="p-6">
-            <TableSkeleton rows={5} columns={6} />
+            <TableSkeleton rows={5} columns={7} />
           </div>
-        ) : records.length === 0 ? (
+        ) : !records?.items.length ? (
           <EmptyState
-            icon={errorMsg ? ServerOff : Blocks}
-            title={
-              errorMsg
-                ? 'No Blockchain Connection Available'
-                : 'No On-Chain Scan Records Found'
-            }
-            description={
-              errorMsg
-                ? 'PhishGuard never displays simulated or synthetic transaction hashes. Connect the Hardhat / Ethereum RPC node and Web3.py backend to inspect live ledger entries.'
-                : 'Once scans are anchored from the URL Scanner, immutable transaction hashes, block numbers, and SHA-256 digests appear here.'
-            }
+            icon={Hash}
+            title="No Recorded Blockchain Transactions"
+            description="Record a scan on Ethereum from the URL Scanner or Bulk Scanner to inspect real transaction hashes here."
             actionLabel="Go to URL Scanner"
             actionTo="/scanner"
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-border-subtle bg-bg-secondary/60 font-mono text-[11px] uppercase tracking-wider text-text-muted">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-border-subtle bg-bg-secondary/60 font-mono uppercase text-text-muted">
                 <tr>
-                  <th className="px-5 py-3.5">Transaction Hash</th>
-                  <th className="px-5 py-3.5">Block</th>
-                  <th className="px-5 py-3.5">Stored URL Hash</th>
-                  <th className="px-5 py-3.5">Verdict</th>
-                  <th className="px-5 py-3.5">Timestamp</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="px-4 py-3">Tx Hash</th>
+                  <th className="px-4 py-3">Scan ID Hash</th>
+                  <th className="px-4 py-3">URL Hash</th>
+                  <th className="px-4 py-3">Integrity Hash</th>
+                  <th className="px-4 py-3">Block</th>
+                  <th className="px-4 py-3">Prediction</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-subtle">
-                {records.map((rec) => (
-                  <tr key={rec.recordId} className="transition-colors hover:bg-bg-secondary/40">
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-2 font-mono text-xs text-text-primary">
-                        <span>{truncateMiddle(rec.txHash, 12, 8)}</span>
+                {records.items.map((rec) => (
+                  <tr key={rec.id} className="hover:bg-bg-secondary/35">
+                    <td className="px-4 py-3 font-mono text-text-primary">
+                      {rec.transactionHash ? (
                         <button
                           type="button"
-                          onClick={() => void handleCopy(rec.txHash, 'Transaction hash')}
-                          aria-label="Copy transaction hash"
-                          className="rounded p-1 text-text-muted hover:bg-bg-secondary hover:text-accent-primary"
+                          onClick={() => void copyHash(rec.transactionHash, 'Transaction hash')}
+                          className="inline-flex items-center gap-1 hover:text-accent-primary"
                         >
-                          <Copy className="h-3.5 w-3.5" />
+                          <span>{truncateMiddle(rec.transactionHash, 10, 6)}</span>
+                          <Copy className="h-3 w-3 text-text-muted" />
                         </button>
-                      </div>
+                      ) : (
+                        '—'
+                      )}
                     </td>
-                    <td className="px-5 py-3.5 font-mono text-xs text-text-secondary">
-                      #{rec.blockNumber}
+                    <td className="px-4 py-3 font-mono text-text-muted">{truncateMiddle(rec.scanIdHash, 8, 6)}</td>
+                    <td className="px-4 py-3 font-mono text-text-muted">{truncateMiddle(rec.urlHash, 8, 6)}</td>
+                    <td className="px-4 py-3 font-mono text-text-muted">{truncateMiddle(rec.recordHash, 8, 6)}</td>
+                    <td className="px-4 py-3 font-mono">#{rec.blockNumber ?? '—'}</td>
+                    <td className="px-4 py-3">
+                      {rec.prediction ? <PredictionBadge prediction={rec.prediction} /> : '—'}
                     </td>
-                    <td className="px-5 py-3.5 font-mono text-xs text-text-muted">
-                      {truncateMiddle(rec.urlHash, 12, 8)}
+                    <td className="px-4 py-3">
+                      <BlockchainStatusBadge status={rec.status} />
                     </td>
-                    <td className="px-5 py-3.5">
-                      <PredictionBadge prediction={rec.prediction} />
-                    </td>
-                    <td className="px-5 py-3.5 text-xs text-text-muted">
-                      {formatTimestamp(rec.timestamp)}
-                    </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <div className="inline-flex items-center gap-2">
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex gap-1.5">
                         <button
                           type="button"
-                          onClick={() => void handleVerifyRecord(rec.txHash)}
-                          className="rounded-lg border border-accent-secondary/40 bg-accent-secondary/10 px-2.5 py-1.5 text-xs font-medium text-accent-secondary hover:bg-accent-secondary/20"
+                          onClick={() => void handleVerifyRow(rec.scanId)}
+                          className="rounded-lg border border-accent-secondary/40 bg-accent-secondary/10 px-2.5 py-1 text-[11px] font-semibold text-accent-secondary"
                         >
                           Verify
                         </button>
                         <button
                           type="button"
                           onClick={() => setSelectedRecord(rec)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-bg-elevated px-2.5 py-1.5 text-xs font-medium text-text-primary hover:border-accent-primary/40"
+                          className="rounded-lg border border-border-subtle p-1.5 text-text-primary"
+                          title="Inspect Receipt"
                         >
                           <Eye className="h-3.5 w-3.5" />
-                          <span>Inspect</span>
                         </button>
                       </div>
                     </td>
@@ -385,85 +246,80 @@ export function ExplorerPage() {
             </table>
           </div>
         )}
+
+        <div className="flex items-center justify-between border-t border-border-subtle px-5 py-3 text-xs text-text-muted">
+          <span>Total Records: {records?.total ?? 0}</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => p - 1)}
+              className="inline-flex items-center gap-1 rounded border border-border-subtle px-2.5 py-1 disabled:opacity-45"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              <span>Prev</span>
+            </button>
+            <span className="font-mono">{page} / {records?.totalPages ?? 1}</span>
+            <button
+              type="button"
+              disabled={page >= (records?.totalPages ?? 1)}
+              onClick={() => setPage((p) => p + 1)}
+              className="inline-flex items-center gap-1 rounded border border-border-subtle px-2.5 py-1 disabled:opacity-45"
+            >
+              <span>Next</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
       </GlassCard>
 
-      {/* Detailed Transaction Drawer */}
       <SlideDrawer
         open={Boolean(selectedRecord)}
         onClose={() => setSelectedRecord(null)}
-        title="Ethereum Transaction Receipt"
-        subtitle={
-          selectedRecord ? `Block #${selectedRecord.blockNumber}` : undefined
-        }
+        title="Blockchain Transaction Receipt"
+        subtitle={selectedRecord?.scanId}
       >
         {selectedRecord && (
           <div className="space-y-4 text-xs">
-            <div className="flex items-center justify-between">
-              <PredictionBadge prediction={selectedRecord.prediction} />
-              <StatusBadge
-                variant={selectedRecord.verified ? 'verified' : 'pending'}
-                label={selectedRecord.verified ? 'Contract Proof Valid' : 'Pending'}
-              />
-            </div>
-
-            <div className="space-y-3 rounded-xl border border-border-subtle bg-bg-secondary/50 p-4">
+            <BlockchainStatusBadge status={selectedRecord.status} />
+            <div className="space-y-2.5 rounded-xl border border-border-subtle bg-bg-secondary/50 p-4 font-mono">
               <div>
-                <p className="text-text-muted">Transaction Hash</p>
-                <div className="mt-1 flex items-start justify-between gap-2">
-                  <p className="break-all font-mono text-text-primary">
-                    {selectedRecord.txHash}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleCopy(selectedRecord.txHash, 'Transaction hash')
-                    }
-                    className="shrink-0 rounded-lg border border-border-subtle p-1.5 text-text-muted hover:text-accent-primary"
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+                <p className="font-sans text-text-muted">Transaction Hash</p>
+                <p className="break-all text-text-primary">{selectedRecord.transactionHash || '—'}</p>
               </div>
-
               <div>
-                <p className="text-text-muted">Stored URL SHA-256 Digest</p>
-                <p className="mt-1 break-all font-mono text-text-primary">
-                  {selectedRecord.urlHash}
-                </p>
+                <p className="font-sans text-text-muted">Scan ID Hash</p>
+                <p className="break-all text-text-primary">{selectedRecord.scanIdHash}</p>
               </div>
-
               <div>
-                <p className="text-text-muted">Contract Address</p>
-                <p className="mt-1 break-all font-mono text-text-primary">
-                  {selectedRecord.contractAddress}
-                </p>
+                <p className="font-sans text-text-muted">URL SHA-256 Hash</p>
+                <p className="break-all text-text-primary">{selectedRecord.urlHash}</p>
+              </div>
+              <div>
+                <p className="font-sans text-text-muted">Canonical Integrity Hash</p>
+                <p className="break-all text-accent-primary">{selectedRecord.recordHash}</p>
+              </div>
+              <div>
+                <p className="font-sans text-text-muted">Contract Address</p>
+                <p className="break-all text-text-secondary">{selectedRecord.contractAddress}</p>
               </div>
             </div>
-
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-border-subtle p-3">
                 <p className="text-text-muted">Block Number</p>
-                <p className="mt-1 font-mono text-sm font-bold text-text-primary">
-                  #{selectedRecord.blockNumber}
-                </p>
-              </div>
-              <div className="rounded-xl border border-border-subtle p-3">
-                <p className="text-text-muted">Risk Score</p>
-                <p className="mt-1 font-mono text-sm font-bold text-text-primary">
-                  {selectedRecord.riskScore}/100
-                </p>
+                <p className="mt-1 font-mono font-bold">#{selectedRecord.blockNumber ?? '—'}</p>
               </div>
               <div className="rounded-xl border border-border-subtle p-3">
                 <p className="text-text-muted">Gas Used</p>
-                <p className="mt-1 font-mono text-sm font-bold text-text-primary">
-                  {formatNumber(selectedRecord.gasUsed)}
-                </p>
+                <p className="mt-1 font-mono font-bold">{formatNumber(selectedRecord.gasUsed)}</p>
               </div>
               <div className="rounded-xl border border-border-subtle p-3">
-                <p className="text-text-muted">Timestamp</p>
-                <p className="mt-1 font-medium text-text-primary">
-                  {formatTimestamp(selectedRecord.timestamp)}
-                </p>
+                <p className="text-text-muted">Risk Score</p>
+                <p className="mt-1 font-mono font-bold">{selectedRecord.riskScore ?? '—'}/100</p>
+              </div>
+              <div className="rounded-xl border border-border-subtle p-3">
+                <p className="text-text-muted">Recorded At</p>
+                <p className="mt-1 font-medium">{formatTimestamp(selectedRecord.recordedAt)}</p>
               </div>
             </div>
           </div>
